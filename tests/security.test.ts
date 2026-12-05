@@ -11,7 +11,7 @@ import { issueSessionToken, readSessionToken, SESSION_TTL_MS } from "@/lib/sessi
 import { sign, verify } from "@/lib/secrets";
 import { signedMediaUrl, verifyMediaSignature } from "@/lib/media";
 import { isOurCopy } from "@/lib/messageThread";
-import { isValidE164, normalizePhoneNumber } from "@/lib/phone";
+import { isValidE164, likelyMissingCountryCode, normalizeForLine, normalizePhoneNumber } from "@/lib/phone";
 
 describe("password hashing", () => {
   it("accepts the right password and rejects a wrong one", () => {
@@ -139,5 +139,21 @@ describe("phone normalisation", () => {
     assert.equal(isValidE164(normalizePhoneNumber("+1 206 452 3433")), true);
     assert.equal(isValidE164(normalizePhoneNumber("hello")), false);
     assert.equal(isValidE164(normalizePhoneNumber("")), false);
+  });
+
+  it("adds +1 to a US number typed without it, on a US line only", () => {
+    assert.equal(normalizeForLine("(720) 783-2385", "+17207832385"), "+17207832385");
+    assert.equal(normalizeForLine("1-720-783-2385", "+17207832385"), "+17207832385");
+    assert.equal(normalizeForLine("720 783 2385", "+447700900000"), "7207832385");
+    // Anything typed with a + is taken exactly as typed.
+    assert.equal(normalizeForLine("+44 7700 900123", "+17207832385"), "+447700900123");
+  });
+
+  it("spots a US number whose 1 was left off after the +", () => {
+    assert.equal(likelyMissingCountryCode("+7207832385", "+17207832385"), "+17207832385");
+    assert.equal(likelyMissingCountryCode("+4252916891", "+17207832385"), "+14252916891");
+    assert.equal(likelyMissingCountryCode("+12065551234", "+17207832385"), null);
+    assert.equal(likelyMissingCountryCode("+447700900123", "+17207832385"), null);
+    assert.equal(likelyMissingCountryCode("+7207832385", "+447700900000"), null);
   });
 });

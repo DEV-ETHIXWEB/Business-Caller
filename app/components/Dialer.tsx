@@ -9,7 +9,7 @@ import {
   startAuthentication,
   startRegistration,
 } from "@simplewebauthn/browser";
-import { isValidE164, normalizePhoneNumber } from "@/lib/phone";
+import { isValidE164, normalizePhoneNumber, normalizeForLine, likelyMissingCountryCode } from "@/lib/phone";
 import { allNumbers, byName, contactMatches, findContactByNumber, nameForNumber, numberMatches, type Contact } from "@/lib/contacts";
 import { blockedToToggle } from "@/lib/blockedList";
 import type { Lead } from "@/lib/leads";
@@ -244,7 +244,7 @@ function AvatarWithStatus({
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative flex min-h-viewport items-center justify-center overflow-hidden bg-gradient-to-br from-[#F7F2F1] via-white to-[#F5EFEE] px-4 py-8 dark:from-[#0c0d10] dark:via-[#120a0b] dark:to-black">
+    <div className="relative flex min-h-viewport items-center justify-center overflow-hidden supports-[overflow:clip]:overflow-clip bg-gradient-to-br from-[#F7F2F1] via-white to-[#F5EFEE] px-4 py-8 dark:from-[#0c0d10] dark:via-[#120a0b] dark:to-black">
       <div className="pointer-events-none absolute -left-24 -top-32 h-96 w-96 rounded-full bg-[#C0272D]/20 blur-[120px] dark:bg-[#C0272D]/25" />
       <div className="pointer-events-none absolute -bottom-32 -right-24 h-96 w-96 rounded-full bg-[#C0272D]/10 blur-[120px] dark:bg-[#C0272D]/10" />
       <div className="pointer-events-none absolute right-10 top-10 h-56 w-56 rounded-full bg-slate-400/10 blur-[100px] dark:bg-white/5" />
@@ -351,6 +351,18 @@ const ROW_ENTRANCE_CLASS = "animate-[slide-fade-in_0.3s_ease-out_backwards]";
 // Capped so a long list doesn't make the last rows wait ages to appear.
 function staggerStyle(index: number): React.CSSProperties {
   return { animationDelay: `${Math.min(index, 8) * 30}ms` };
+}
+
+// Until the microphone has been allowed, the browser hides device names and
+// the Voice SDK fills the gap with "Unknown Audio Input Device 1", which
+// reads like something is broken. Show a plain "Microphone" / "Speaker"
+// instead (numbered only when there is more than one to choose from).
+function audioDeviceName(device: MediaDeviceInfo, kind: "Microphone" | "Speaker", count: number): string {
+  const label = device.label?.trim() ?? "";
+  if (label && !/^Unknown Audio (Input|Output) Device/i.test(label)) return label;
+  if (device.deviceId === "default" || count <= 1) return kind;
+  const n = label.match(/(\d+)\s*$/)?.[1];
+  return n ? `${kind} ${n}` : kind;
 }
 
 function formatDuration(totalSeconds: number): string {
@@ -864,6 +876,9 @@ export default function Dialer() {
 
   const [phoneNumber, setPhoneNumber] = useState("");
   const [phoneError, setPhoneError] = useState<string | null>(null);
+  // A number that looks like a US number missing its +1, and what it most
+  // likely meant - shown as a question before anything is dialled.
+  const [dialSuggestion, setDialSuggestion] = useState<{ typed: string; suggested: string } | null>(null);
 
   const [callStatus, setCallStatus] = useState<CallStatus>("ready");
   const [callError, setCallError] = useState<string | null>(null);
@@ -2226,9 +2241,9 @@ export default function Dialer() {
     const saved = loadSession();
     if (!saved || !browserCallSid) return;
 
-    const normalized = normalizePhoneNumber(addCallNumber);
+    const normalized = normalizeForLine(addCallNumber, callerId);
     if (!isValidE164(normalized)) {
-      setCallActionError("Enter the number in international format, e.g. +12065551234");
+      setCallActionError("Enter the number with its country code, e.g. +12065551234");
       return;
     }
 
@@ -2858,15 +2873,25 @@ export default function Dialer() {
 
   // Shared by the phone number form and by clicking "Call" on a phone book
   // entry, so both paths get the same validation and state transitions.
-  async function dialNumber(rawNumber: string) {
+  async function dialNumber(rawNumber: string, opts: { asTyped?: boolean } = {}) {
     playTap();
     setCallError(null);
     setPhoneError(null);
+    setDialSuggestion(null);
     setDialOverlayOpen(true);
 
-    const normalized = normalizePhoneNumber(rawNumber);
+    const normalized = normalizeForLine(rawNumber, callerId);
     if (!isValidE164(normalized)) {
-      setPhoneError("Enter the number in international format, e.g. +12065551234");
+      setPhoneError("Enter the number with its country code, e.g. +12065551234");
+      return;
+    }
+
+    // Looks like a US number with the 1 left off. Ask rather than dial
+    // abroad - see likelyMissingCountryCode.
+    const suggested = opts.asTyped ? null : likelyMissingCountryCode(normalized, callerId);
+    if (suggested) {
+      setPhoneNumber(normalized);
+      setDialSuggestion({ typed: normalized, suggested });
       return;
     }
 
@@ -3009,7 +3034,7 @@ export default function Dialer() {
     setContactFormError(null);
 
     const name = newContactName.trim();
-    const normalized = normalizePhoneNumber(newContactNumber);
+    const normalized = normalizeForLine(newContactNumber, callerId);
 
     if (!name) {
       setContactFormError("Enter a name.");
@@ -3194,9 +3219,9 @@ export default function Dialer() {
     playTap();
     setSmsError(null);
 
-    const normalized = normalizePhoneNumber(messageTo);
+    const normalized = normalizeForLine(messageTo, callerId);
     if (!isValidE164(normalized)) {
-      setSmsError("Enter the number in international format, e.g. +12065551234");
+      setSmsError("Enter the number with its country code, e.g. +12065551234");
       return;
     }
     setMessageTo(normalized);
@@ -4882,7 +4907,7 @@ export default function Dialer() {
               {inputDevices.length === 0 && <option>Default microphone</option>}
               {inputDevices.map((d) => (
                 <option key={d.deviceId} value={d.deviceId}>
-                  {d.label || "Microphone"}
+                  {audioDeviceName(d, "Microphone", inputDevices.length)}
                 </option>
               ))}
             </select>
@@ -4902,7 +4927,7 @@ export default function Dialer() {
                 {outputDevices.length === 0 && <option>Default speaker</option>}
                 {outputDevices.map((d) => (
                   <option key={d.deviceId} value={d.deviceId}>
-                    {d.label || "Speaker"}
+                    {audioDeviceName(d, "Speaker", outputDevices.length)}
                   </option>
                 ))}
               </select>
@@ -4945,6 +4970,30 @@ export default function Dialer() {
               aria-label="Phone number"
             />
             {phoneError && <p className="mt-1.5 text-sm text-red-600 dark:text-red-400">{phoneError}</p>}
+            {dialSuggestion && dialSuggestion.typed === normalizePhoneNumber(phoneNumber) && (
+              <div className="mt-2 rounded-2xl border border-amber-200/60 bg-amber-50/80 px-3 py-2.5 text-sm text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/40 dark:text-amber-200">
+                <p>
+                  {dialSuggestion.typed} is missing the US country code, so it would dial abroad. Did you mean{" "}
+                  <strong>{dialSuggestion.suggested}</strong>?
+                </p>
+                <div className="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void dialNumber(dialSuggestion.suggested)}
+                    className="rounded-full bg-gradient-to-b from-[#e0555c] to-[#C0272D] px-3.5 py-1.5 text-xs font-semibold text-white active:scale-95"
+                  >
+                    Call {dialSuggestion.suggested}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void dialNumber(dialSuggestion.typed, { asTyped: true })}
+                    className="rounded-full px-3 py-1.5 text-xs font-medium text-amber-900 underline-offset-2 hover:underline dark:text-amber-200"
+                  >
+                    Call as typed
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Live contact match, echoing a "suggestion" row - shows who
                 this number belongs to before the call is even placed. */}
@@ -5178,8 +5227,14 @@ export default function Dialer() {
     );
   }
 
+  // overflow: clip, not hidden, on the outer box. The background glows hang
+  // 128px off the bottom edge, and a box with overflow: hidden can still be
+  // scrolled - by a phone keyboard pushing a field into view, a window
+  // resize, focus moving. When it was, the whole app slid up: header off
+  // the top, the tab bar floating over a blank strip, with no way to scroll
+  // it back. A clipped box cannot be scrolled at all.
   return (
-    <div className="relative flex h-viewport w-full overflow-hidden bg-gradient-to-br from-[#F7F2F1] via-white to-[#F5EFEE] dark:from-[#0c0d10] dark:via-[#120a0b] dark:to-black">
+    <div className="relative flex h-viewport w-full overflow-hidden supports-[overflow:clip]:overflow-clip bg-gradient-to-br from-[#F7F2F1] via-white to-[#F5EFEE] dark:from-[#0c0d10] dark:via-[#120a0b] dark:to-black">
       <div className="pointer-events-none absolute -left-24 -top-32 h-96 w-96 rounded-full bg-[#C0272D]/20 blur-[120px] dark:bg-[#C0272D]/25" />
       <div className="pointer-events-none absolute -bottom-32 -right-24 h-96 w-96 rounded-full bg-[#C0272D]/10 blur-[120px] dark:bg-[#C0272D]/10" />
 
