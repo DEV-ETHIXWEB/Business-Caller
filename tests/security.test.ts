@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 process.env.SESSION_SECRET = "test-secret-not-used-anywhere-real-0123456789";
 
 import { hashPassword, isPasswordHash, verifyPassword } from "@/lib/password";
-import { issueSessionToken, readSessionToken } from "@/lib/session";
+import { issueSessionToken, readSessionToken, SESSION_TTL_MS } from "@/lib/session";
 import { sign, verify } from "@/lib/secrets";
 import { signedMediaUrl, verifyMediaSignature } from "@/lib/media";
 import { isOurCopy } from "@/lib/messageThread";
@@ -59,8 +59,13 @@ describe("session tokens", () => {
   });
 
   it("rejects an expired token", () => {
-    const past = Date.now() - 48 * 60 * 60 * 1000;
+    const past = Date.now() - SESSION_TTL_MS - 60 * 1000;
     assert.equal(readSessionToken(issueSessionToken("amar", past)), null);
+  });
+
+  it("keeps a sign-in for 30 days, not hours", () => {
+    const twentyNineDaysAgo = Date.now() - 29 * 24 * 60 * 60 * 1000;
+    assert.equal(readSessionToken(issueSessionToken("amar", twentyNineDaysAgo))?.username, "amar");
   });
 
   it("rejects junk without throwing", () => {

@@ -17,7 +17,14 @@ import { sign, verify } from "./secrets";
 // other field, so none of them can be edited - in particular the username,
 // which is what decides whose number and messages the request reaches.
 
-const TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
+// 30 days. Every time the app opens (and every hour while it stays open)
+// /api/token swaps the presented token for a fresh one, so this is a
+// sliding window: someone who uses the dialer at least once a month is
+// never asked to sign in again on that device. It used to be 12 hours,
+// which meant anyone who closed the tab overnight was signed out every
+// morning. Signing out, or a password change that breaks verification,
+// still ends it.
+const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SEPARATOR = ".";
 
 export interface SessionClaims {

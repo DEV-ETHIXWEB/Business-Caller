@@ -61,14 +61,15 @@ const KEYPAD_DIGITS: { digit: string; letters: string }[] = [
   { digit: "#", letters: "" },
 ];
 
-// The credentials are remembered for 14 days, refreshed on every successful
+// The credentials are remembered for 30 days, refreshed on every successful
 // login (password or biometric) and every time an already-valid session is
 // found on load - so staying logged in only requires opening the app at
-// least once every 14 days, not 14 days from a single fixed login. Uses
+// least once every 30 days, not 30 days from a single fixed login. Uses
 // localStorage rather than sessionStorage specifically so it survives the
 // browser being closed and reopened.
 const SESSION_KEY = "dialer_session";
-const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+const MIC_GRANTED_KEY = "dialer_mic_granted";
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 interface StoredSession {
   username: string;
@@ -404,6 +405,23 @@ function callStatusLabel(entry: CallLogEntry): string {
   return entry.durationSeconds > 0 ? `${kind} · ${formatDuration(entry.durationSeconds)}` : kind;
 }
 
+/**
+ * A failed /api/token call, with the HTTP status so callers can tell "your
+ * sign-in is no longer valid" (401) apart from "the network or server
+ * hiccupped" (anything else). Only the first should ever sign someone out.
+ */
+class TokenRequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "TokenRequestError";
+  }
+}
+
+/** True only when the server actually rejected the session itself. */
+function isSessionRejected(err: unknown): boolean {
+  return err instanceof TokenRequestError && err.status === 401;
+}
+
 // Either a password (signing in) or an existing session token (renewing
 // the Twilio capability token while the session is still good).
 type TokenRequest = { username: string; password: string } | { token: string };
@@ -439,7 +457,7 @@ async function requestToken(credentials: TokenRequest): Promise<{
   };
 
   if (!res.ok || !data.token || !data.phoneNumber || !data.sessionToken) {
-    throw new Error(data.error || "Unable to unlock the dialer.");
+    throw new TokenRequestError(data.error || "Unable to unlock the dialer.", res.status);
   }
 
   return {
@@ -821,6 +839,11 @@ export default function Dialer() {
   const [devices, setDevices] = useState<PublicCredentialInfo[]>([]);
 
   const [micPermission, setMicPermission] = useState<MicPermission>("checking");
+  // This browser has given the dialer the microphone before, yet is now
+  // back to asking. That is the browser's own choice - Chrome's "Allow this
+  // time", Safari's default of asking on every visit - and no page can
+  // override it, but it can tell the person the one setting that stops it.
+  const [micForgotten, setMicForgotten] = useState(false);
   const [deviceReady, setDeviceReady] = useState(false);
 
   const [inputDevices, setInputDevices] = useState<MediaDeviceInfo[]>([]);
@@ -842,6 +865,10 @@ export default function Dialer() {
   const [callStatus, setCallStatus] = useState<CallStatus>("ready");
   const [callError, setCallError] = useState<string | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  // The SDK lost its connection to Twilio mid-call (network change, a
+  // laptop lid, a phone switching to another app) and is trying to get it
+  // back. The call is still up; the screen should say so, not "Ended".
+  const [reconnecting, setReconnecting] = useState(false);
   // The number of whoever is ringing us right now, or null when nothing is.
   // app/api/voice/incoming/route.ts dials the browser with the original
   // caller's number as the caller ID, so this really is the person calling
@@ -982,14 +1009,57 @@ export default function Dialer() {
 
   const unreadCount = conversations.filter((c) => chatPrefs.isUnread(c) && !chatPrefs.isMuted(c.number) && !chatPrefs.isArchived(c.number) && !chatPrefs.isBlocked(c.number) && !chatPrefs.isLocked(c.number)).length;
 
-  // "(2) Business Caller" in the tab title, like WhatsApp Web.
+  // "(2) Business Caller" in the tab title, like WhatsApp Web - and, while a
+  // call is up, the call and its timer instead, so someone who switched to
+  // another tab to look something up can see at a glance that the call is
+  // still going and find their way back to it.
   useEffect(() => {
     if (!unlocked) return;
-    document.title = unreadCount ? `(${unreadCount}) Business Caller` : "Business Caller";
+    if (incomingFrom) {
+      // A call ringing in a tab that is behind other tabs used to be
+      // invisible apart from the sound; the title now says who it is.
+      document.title = `📞 ${incomingFrom} calling… · Business Caller`;
+    } else if (callStatus === "in-call") {
+      document.title = reconnecting ? "● Reconnecting… · Business Caller" : `● On call ${formatDuration(elapsedSeconds)} · Business Caller`;
+    } else if (callStatus === "connecting" || callStatus === "ringing") {
+      document.title = "● Calling… · Business Caller";
+    } else {
+      document.title = unreadCount ? `(${unreadCount}) Business Caller` : "Business Caller";
+    }
     return () => {
       document.title = "Business Caller";
     };
-  }, [unlocked, unreadCount]);
+  }, [unlocked, unreadCount, callStatus, elapsedSeconds, reconnecting, incomingFrom]);
+
+  // Keeps a phone's screen from going to sleep while a call is up. On a
+  // phone, the screen locking pauses the page exactly as switching to
+  // another app does, and on iPhone that cuts the microphone - so a call
+  // with no taps for a minute or two went silent. The browser drops the
+  // lock whenever the tab is hidden, so it is taken again on return.
+  useEffect(() => {
+    const onCall = callStatus === "connecting" || callStatus === "ringing" || callStatus === "in-call";
+    if (!onCall || typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
+    let sentinel: WakeLockSentinel | null = null;
+    let stopped = false;
+    const acquire = async () => {
+      if (stopped || document.hidden || (sentinel && !sentinel.released)) return;
+      try {
+        const lock = await navigator.wakeLock.request("screen");
+        if (stopped) void lock.release().catch(() => {});
+        else sentinel = lock;
+      } catch {
+        // Refused (low battery mode, no user gesture yet) - a nicety only.
+      }
+    };
+    void acquire();
+    const onVisible = () => void acquire();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      stopped = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      void sentinel?.release().catch(() => {});
+    };
+  }, [callStatus]);
 
   // The sound for a new text: a short synthesised tone, no audio files.
   const playMessageSound = useCallback((kind: MessageSound) => {
@@ -1161,6 +1231,11 @@ export default function Dialer() {
       }
       const hiddenAt = hiddenAtRef.current;
       hiddenAtRef.current = null;
+      // Never lock someone out of a call they are on. They stepped away to
+      // another tab or app mid-call - often to look something up for the
+      // person on the line - and coming back to a PIN screen instead of the
+      // hang-up and mute buttons reads as "the call dropped".
+      if (callRef.current || incomingRef.current) return;
       if (hiddenAt && lockConfig && lockConfig.autoLockMinutes > 0 && Date.now() - hiddenAt >= lockConfig.autoLockMinutes * 60000) {
         setAppLocked(true);
       }
@@ -1454,6 +1529,7 @@ export default function Dialer() {
     setAddCallOpen(false);
     setAddCallNumber("");
     setCallIsIncoming(false);
+    setReconnecting(false);
     callRef.current = null;
   }, [stopTimer]);
 
@@ -1465,15 +1541,35 @@ export default function Dialer() {
         setBrowserCallSid(call.parameters.CallSid ?? "");
         startTimer();
       });
-      call.on("disconnect", () => resetAfterCall());
+      // The SDK raises "error" for problems it recovers from as well as
+      // ones that end the call - a media hiccup when the tab is put in the
+      // background, a keypad digit sent while signalling was briefly down.
+      // This used to tear the call screen down on every one of them, so the
+      // call carried on with no hang-up button and a screen saying "Ready".
+      // Now an error only ends the screen if the call itself has ended; a
+      // fatal one is followed by "disconnect", which reports it.
+      let lastError: string | null = null;
+      call.on("reconnecting", () => setReconnecting(true));
+      call.on("reconnected", () => {
+        setReconnecting(false);
+        lastError = null;
+      });
+      call.on("disconnect", () => {
+        if (lastError) setCallError(lastError);
+        resetAfterCall();
+      });
       call.on("cancel", () => resetAfterCall());
       call.on("reject", () => {
         setCallError("The call was rejected.");
         resetAfterCall();
       });
       call.on("error", (error: DeviceErrorLike) => {
-        setCallError(friendlyError(error));
-        resetAfterCall();
+        lastError = friendlyError(error);
+        console.warn("[dialer] call error:", error);
+        if (call.status() === "closed") {
+          setCallError(lastError);
+          resetAfterCall();
+        }
       });
     },
     [resetAfterCall, startTimer],
@@ -1504,25 +1600,66 @@ export default function Dialer() {
     });
   }, []);
 
+  // When the current Twilio token was issued, and the renewal in flight (if
+  // any), so a timer and a tab coming back to the front at the same moment
+  // share one request instead of racing two.
+  const deviceTokenAtRef = useRef(0);
+  const renewingRef = useRef<Promise<void> | null>(null);
+
+  // Swaps the device's Twilio token for a fresh one, retrying through a
+  // brief network outage. Renewing the Twilio token renews the sign-in
+  // alongside it, so an open tab stays signed in without ever re-sending a
+  // password. Never signs anyone out from here: a call in progress carries
+  // on with its existing token whatever happens to the renewal.
+  const renewDeviceToken = useCallback((device: Device): Promise<void> => {
+    if (renewingRef.current) return renewingRef.current;
+    const run = (async () => {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const saved = loadSession();
+        if (!saved || deviceRef.current !== device) return;
+        try {
+          const { token: freshToken, sessionToken, sessionTtlMs } = await requestToken(saved);
+          if (deviceRef.current !== device) return;
+          device.updateToken(freshToken);
+          deviceTokenAtRef.current = Date.now();
+          const current = loadStoredSession();
+          if (current) saveSession(current.username, sessionToken, sessionTtlMs);
+          return;
+        } catch (err) {
+          if (isSessionRejected(err)) return;
+          await new Promise((r) => setTimeout(r, 2000 * 2 ** attempt));
+        }
+      }
+    })().finally(() => {
+      renewingRef.current = null;
+    });
+    renewingRef.current = run;
+    return run;
+  }, []);
+
   const setupDevice = useCallback(
     async (token: string) => {
       const { Device: TwilioDevice } = await import("@twilio/voice-sdk");
-      const device = new TwilioDevice(token);
+      const device = new TwilioDevice(token, {
+        // Signalling reconnection. Off by default in the SDK, so when the
+        // WebSocket to Twilio dropped mid-call - Wi-Fi to mobile data, a
+        // laptop sleeping for a moment, a phone browser pausing a tab that
+        // was put behind another app - Twilio hung the call up straight
+        // away. With this, the call is held for up to 30 seconds while the
+        // browser reconnects, and the media keeps flowing meanwhile.
+        maxCallSignalingTimeoutMs: 30_000,
+        // Asks before closing or reloading the tab, but only while a call
+        // is in progress - an accidental Cmd+W used to end the call.
+        closeProtection: "You're on a call. Leaving this page will hang up.",
+        // Renew five minutes before expiry rather than ten seconds: a tab
+        // in the background can have its timers delayed, and ten seconds
+        // was not always enough for the renewal to land in time.
+        tokenRefreshMs: 5 * 60 * 1000,
+      });
+      deviceTokenAtRef.current = Date.now();
 
-      device.on("tokenWillExpire", async () => {
-        const saved = loadSession();
-        if (!saved) return;
-        try {
-          const { token: freshToken, sessionToken, sessionTtlMs } = await requestToken(saved);
-          device.updateToken(freshToken);
-          // Renewing the Twilio token renews the session alongside it, so
-          // an open tab stays signed in without ever re-sending a password.
-          const current = loadStoredSession();
-          if (current) saveSession(current.username, sessionToken, sessionTtlMs);
-        } catch {
-          // The token will simply expire; the next call attempt will surface
-          // a clear "session expired" error via the device's own error event.
-        }
+      device.on("tokenWillExpire", () => {
+        void renewDeviceToken(device);
       });
 
       device.on("error", (error: DeviceErrorLike) => {
@@ -1559,6 +1696,19 @@ export default function Dialer() {
         call.on("error", dismiss);
       });
 
+      // The device can drop its registration while the tab sits in the
+      // background (the OS suspends the page, the network changes). Get it
+      // back on its own instead of leaving incoming calls silently not
+      // ringing until someone reloads.
+      device.on("unregistered", () => {
+        if (deviceRef.current !== device || document.hidden) return;
+        setTimeout(() => {
+          if (deviceRef.current === device && String(device.state) === "unregistered") {
+            void device.register().catch(() => {});
+          }
+        }, 3000);
+      });
+
       deviceRef.current = device;
       setDeviceReady(true);
       refreshDevices(device);
@@ -1578,12 +1728,44 @@ export default function Dialer() {
         console.warn("[dialer] Could not register for incoming calls:", err);
       });
     },
-    [refreshDevices],
+    [refreshDevices, renewDeviceToken],
   );
+
+  // When the person comes back to the tab, or the network comes back,
+  // make sure the dialer is still live: a token that expired while the tab
+  // was asleep is renewed, and a lost registration is restored, so the
+  // next incoming call rings here and the next outgoing call connects.
+  useEffect(() => {
+    if (!unlocked) return;
+    const revive = async () => {
+      if (document.hidden) return;
+      const device = deviceRef.current;
+      if (!device) return;
+      // Twilio tokens last an hour; anything older than 45 minutes is
+      // renewed now rather than waiting on a timer that may have slept.
+      if (Date.now() - deviceTokenAtRef.current > 45 * 60 * 1000) {
+        await renewDeviceToken(device);
+      }
+      if (deviceRef.current === device && String(device.state) === "unregistered") {
+        void device.register().catch((err: unknown) => {
+          console.warn("[dialer] Could not re-register for incoming calls:", err);
+        });
+      }
+    };
+    const onVisible = () => void revive();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [unlocked, renewDeviceToken]);
 
   // Auto-unlocks on load if a still-valid remembered session exists, so
   // opening the app doesn't ask for the access code again unless it's been
-  // more than 14 days (or more than 14 days since the last time this ran
+  // more than 30 days (or more than 30 days since the last time this ran
   // successfully - loadSession/saveSession together make it a sliding
   // window). Runs once on mount, before the lock screen would otherwise render.
   useEffect(() => {
@@ -1600,9 +1782,25 @@ export default function Dialer() {
       }
 
       try {
-        const { token, sessionToken, sessionTtlMs, phoneNumber, label, avatarUrl: fetchedAvatarUrl, about: fetchedAbout, status: fetchedStatus, vapidPublicKey } =
-          await requestToken({ token: stored.sessionToken });
-      vapidKeyRef.current = vapidPublicKey ?? "";
+        // A phone waking up, a train tunnel or a cold server start used to
+        // land in the catch below and wipe the remembered session, so a
+        // single flaky request on open meant typing the password again.
+        // Retry a few times first, and give up early only when the server
+        // says the session itself is no longer valid.
+        let result: Awaited<ReturnType<typeof requestToken>> | null = null;
+        for (let attempt = 0; ; attempt++) {
+          try {
+            result = await requestToken({ token: stored.sessionToken });
+            break;
+          } catch (err) {
+            if (cancelled) return;
+            if (isSessionRejected(err) || attempt >= 3) throw err;
+            await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
+            if (cancelled) return;
+          }
+        }
+        const { token, sessionToken, sessionTtlMs, phoneNumber, label, avatarUrl: fetchedAvatarUrl, about: fetchedAbout, status: fetchedStatus, vapidPublicKey } = result;
+        vapidKeyRef.current = vapidPublicKey ?? "";
         if (cancelled) return;
         saveSession(stored.username, sessionToken, sessionTtlMs);
         setCallerId(phoneNumber);
@@ -1618,10 +1816,12 @@ export default function Dialer() {
           setAppLocked(!!cfg);
           setUnlocked(true);
         }
-      } catch {
-        // The remembered credentials no longer work (e.g. the password was
-        // rotated) - drop them and fall back to the normal lock screen.
-        clearSession();
+      } catch (err) {
+        // The remembered session no longer works (signed out elsewhere,
+        // expired, the account was removed) - drop it and fall back to the
+        // sign-in screen. Anything else (offline, server down) keeps it, so
+        // the next open signs straight back in once the network is back.
+        if (isSessionRejected(err)) clearSession();
       } finally {
         if (!cancelled) setCheckingSession(false);
       }
@@ -1663,6 +1863,26 @@ export default function Dialer() {
   // a mic grant between launches. Asking only at the point of actual use
   // means a user who never places a call never sees the prompt at all, and
   // it ties the one real prompt to the tap that caused it.
+  // Remembers, per device, that the microphone has been allowed once, so a
+  // later "prompt" state can be recognised as the browser forgetting.
+  useEffect(() => {
+    if (micPermission === "granted") {
+      try {
+        localStorage.setItem(MIC_GRANTED_KEY, "1");
+      } catch {
+        // Storage blocked - the hint just never shows.
+      }
+    }
+    let grantedBefore = false;
+    try {
+      grantedBefore = localStorage.getItem(MIC_GRANTED_KEY) === "1";
+    } catch {
+      // As above.
+    }
+    const timer = setTimeout(() => setMicForgotten(micPermission === "prompt" && grantedBefore), 0);
+    return () => clearTimeout(timer);
+  }, [micPermission]);
+
   useEffect(() => {
     if (!unlocked) return;
 
@@ -1675,6 +1895,13 @@ export default function Dialer() {
         if (permissions?.query) {
           const status = await permissions.query({ name: "microphone" as PermissionName });
           if (cancelled) return;
+          // Follow the setting live: someone who fixes it in the browser's
+          // site settings should not have to reload to be able to call.
+          status.onchange = () => {
+            if (cancelled) return;
+            setMicPermission(status.state === "granted" ? "granted" : status.state === "denied" ? "denied" : "prompt");
+            if (status.state === "granted" && deviceRef.current) refreshDevices(deviceRef.current);
+          };
           if (status.state === "granted") {
             setMicPermission("granted");
             if (deviceRef.current) refreshDevices(deviceRef.current);
@@ -3190,7 +3417,7 @@ export default function Dialer() {
       case "ringing":
         return "Ringing…";
       case "in-call":
-        return `In call · ${formatDuration(elapsedSeconds)}`;
+        return reconnecting ? "Reconnecting…" : `In call · ${formatDuration(elapsedSeconds)}`;
       case "wrapping-up":
         return "Ending call…";
     }
@@ -4919,6 +5146,15 @@ export default function Dialer() {
               <PhoneIcon className="h-6 w-6 rotate-[135deg]" />
             </button>
           </>
+        )}
+
+        {ready && micForgotten && (
+          <p className="mt-4 rounded-2xl border border-slate-200/70 bg-white/70 px-3 py-2 text-xs leading-relaxed text-slate-600 backdrop-blur-sm dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
+            Tired of being asked for the microphone? When your browser asks, choose{" "}
+            <strong>Allow on every visit</strong> (Chrome, Edge) rather than &ldquo;Allow this time&rdquo;. In Safari, open{" "}
+            <strong>Settings for this website</strong> and set Microphone to <strong>Allow</strong>. Adding the dialer to your
+            home screen or dock also keeps it.
+          </p>
         )}
 
         {ready && micPermission === "denied" && (
