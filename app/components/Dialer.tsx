@@ -430,6 +430,7 @@ async function requestToken(credentials: TokenRequest): Promise<{
   token: string;
   sessionToken: string;
   sessionTtlMs?: number;
+  username?: string;
   vapidPublicKey?: string;
   phoneNumber: string;
   label: string;
@@ -447,6 +448,7 @@ async function requestToken(credentials: TokenRequest): Promise<{
     token?: string;
     sessionToken?: string;
     sessionTtlMs?: number;
+    username?: string;
     vapidPublicKey?: string | null;
     phoneNumber?: string;
     label?: string;
@@ -464,6 +466,7 @@ async function requestToken(credentials: TokenRequest): Promise<{
     token: data.token,
     sessionToken: data.sessionToken,
     sessionTtlMs: data.sessionTtlMs,
+    username: data.username,
     vapidPublicKey: data.vapidPublicKey ?? undefined,
     phoneNumber: data.phoneNumber,
     label: data.label ?? "",
@@ -2570,9 +2573,12 @@ export default function Dialer() {
     setLockError(null);
     setUnlocking(true);
     try {
-      const username = usernameInput.trim();
-      const { token, sessionToken, sessionTtlMs, phoneNumber, label, avatarUrl: fetchedAvatarUrl, about: fetchedAbout, status: fetchedStatus, vapidPublicKey } =
-        await requestToken({ username, password: passwordInput });
+      const typed = usernameInput.trim();
+      const { token, sessionToken, sessionTtlMs, username: canonical, phoneNumber, label, avatarUrl: fetchedAvatarUrl, about: fetchedAbout, status: fetchedStatus, vapidPublicKey } =
+        await requestToken({ username: typed, password: passwordInput });
+      // Use the account's own spelling, not what was typed: sign-in ignores
+      // case, but this device's settings and app lock are keyed by name.
+      const username = canonical || typed;
       vapidKeyRef.current = vapidPublicKey ?? "";
       saveSession(username, sessionToken, sessionTtlMs);
       // The password was needed for exactly this one request.
@@ -4739,6 +4745,9 @@ export default function Dialer() {
             id="username"
             type="text"
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             value={usernameInput}
             onChange={(e) => {
               setUsernameInput(e.target.value);

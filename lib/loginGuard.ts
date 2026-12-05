@@ -32,7 +32,10 @@ const RECORD_TTL_SECONDS = 24 * 60 * 60;
 function documentNameFor(username: string): string {
   // Usernames come from APP_USERS, but this is interpolated into a Sync
   // resource name, so anything unexpected is flattened rather than trusted.
-  const safe = username.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64);
+  // Lower-cased, because sign-in now ignores case (see findUserByUsername):
+  // otherwise "Amar", "AMAR" and "amar" would each get their own counter
+  // and an attacker could multiply their guesses by trying every casing.
+  const safe = username.trim().toLowerCase().replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64);
   return `loginguard_${safe}`;
 }
 

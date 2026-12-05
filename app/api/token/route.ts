@@ -110,6 +110,9 @@ export async function POST(req: Request) {
     // in every later API call, and in what the page keeps in storage.
     sessionToken: issueSessionToken(user.username),
     sessionTtlMs: SESSION_TTL_MS,
+    // The account's own spelling of the username, whatever casing was
+    // typed - the browser keys its saved settings and app lock by it.
+    username: user.username,
     identity: user.identity,
     ttlSeconds: TOKEN_TTL_SECONDS,
     phoneNumber: user.phoneNumber,

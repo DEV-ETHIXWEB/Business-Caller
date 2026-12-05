@@ -119,8 +119,20 @@ export function getUsers(): AppUser[] {
   return cachedUsers;
 }
 
+/**
+ * Finds a user by the name they typed. An exact match wins; failing that,
+ * case is ignored. Phone keyboards capitalise the first letter of a text
+ * field, so "Amar" used to fail to sign in as "amar" with nothing but
+ * "Invalid username or password" to go on. Callers should use the returned
+ * user's own `username` from then on, never the typed one.
+ */
 export function findUserByUsername(username: string): AppUser | undefined {
-  return getUsers().find((u) => u.username === username);
+  const users = getUsers();
+  const exact = users.find((u) => u.username === username);
+  if (exact) return exact;
+  const wanted = username.trim().toLowerCase();
+  if (!wanted) return undefined;
+  return users.find((u) => u.username.toLowerCase() === wanted);
 }
 
 export function findUserByIdentity(identity: string): AppUser | undefined {

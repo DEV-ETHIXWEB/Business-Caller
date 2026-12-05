@@ -13,12 +13,15 @@ const BASE_SECURITY_HEADERS = [
   // Phone numbers appear in this app's URLs only via POST bodies, but a
   // full referrer still leaks the host and path to anything linked out to.
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // The dialer needs the microphone; nothing here needs a camera, the
-  // user's location, or any of the rest, so none of it is available even
-  // if something injected asks.
+  // The dialer needs the microphone, and "Share location" in a chat needs
+  // geolocation (it was blocked here, so that feature always failed with
+  // a "blocked - allow it in your browser settings" message no setting
+  // could fix). Both are this origin only. Nothing here needs a camera
+  // through the page - photos go through the OS file picker, which this
+  // does not govern - or any of the rest.
   {
     key: "Permissions-Policy",
-    value: "microphone=(self), camera=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+    value: "microphone=(self), camera=(), geolocation=(self), payment=(), usb=(), interest-cohort=()",
   },
   // Keeps this origin in its own browsing-context group, so a window it
   // opens (or that opens it) cannot reach into it.
