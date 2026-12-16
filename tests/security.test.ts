@@ -5,9 +5,15 @@ import { describe, it } from "node:test";
 // derives its per-purpose keys lazily on first use, so a static import is
 // fine here. These tests run the real HMAC and scrypt code, not a stub.
 process.env.SESSION_SECRET = "test-secret-not-used-anywhere-real-0123456789";
+// Read lazily on first lookup, so setting it here reaches lib/users.ts.
+process.env.APP_USERS = JSON.stringify([
+  { username: "amar", passwordHash: "scrypt:00:11", phoneNumber: "+12064523433", label: "Amar" },
+]);
 
 import { hashPassword, isPasswordHash, verifyPassword } from "@/lib/password";
 import { issueSessionToken, readSessionToken, SESSION_TTL_MS } from "@/lib/session";
+import { credentialStamp, issueSessionFor, userFromSessionToken } from "@/lib/auth";
+import { findUserByUsername } from "@/lib/users";
 import { sign, verify } from "@/lib/secrets";
 import { signedMediaUrl, verifyMediaSignature } from "@/lib/media";
 import { isOurCopy } from "@/lib/messageThread";
@@ -40,37 +46,72 @@ describe("password hashing", () => {
   });
 });
 
+const STAMP = "stamp-for-current-password";
+const same = () => STAMP;
+
 describe("session tokens", () => {
+  it("stops working once the password changes", () => {
+    const token = issueSessionToken("amar", STAMP);
+    assert.equal(readSessionToken(token, () => "stamp-for-a-new-password"), null);
+  });
+
+  it("signs a real user in, and not once their password has changed", () => {
+    const amar = findUserByUsername("amar")!;
+    assert.equal(userFromSessionToken(issueSessionFor(amar))?.username, "amar");
+    // A token issued while the old password was in APP_USERS.
+    const beforeChange = issueSessionToken("amar", credentialStamp({ ...amar, passwordHash: "scrypt:aa:bb" }));
+    assert.equal(userFromSessionToken(beforeChange), null);
+  });
+
+  it("does not accept a token for the right user in the wrong case", () => {
+    const amar = findUserByUsername("amar")!;
+    assert.equal(userFromSessionToken(issueSessionToken("Amar", credentialStamp(amar))), null);
+  });
+
+  it("stops working once the user is removed", () => {
+    assert.equal(readSessionToken(issueSessionToken("amar", STAMP), () => null), null);
+  });
+
   it("round-trips the username it was issued for", () => {
-    const claims = readSessionToken(issueSessionToken("amar"));
+    const claims = readSessionToken(issueSessionToken("amar", STAMP), same);
     assert.equal(claims?.username, "amar");
   });
 
   it("rejects a token whose username was edited", () => {
-    const token = issueSessionToken("amar");
+    const token = issueSessionToken("amar", STAMP);
     const tampered = token.replace("amar", "prateek");
-    assert.equal(readSessionToken(tampered), null);
+    assert.equal(readSessionToken(tampered, same), null);
   });
 
   it("rejects a token whose expiry was pushed out", () => {
-    const [user, issued, expires, sig] = issueSessionToken("amar").split(".");
+    const [user, issued, expires, sig] = issueSessionToken("amar", STAMP).split(".");
     const longer = [user, issued, String(Number(expires) + 86_400_000), sig].join(".");
-    assert.equal(readSessionToken(longer), null);
+    assert.equal(readSessionToken(longer, same), null);
+  });
+
+  it("accepts a username that contains a dot", () => {
+    assert.equal(readSessionToken(issueSessionToken("j.smith", STAMP), same)?.username, "j.smith");
+  });
+
+  it("rejects a dotted username edited to another user's", () => {
+    const token = issueSessionToken("j.smith", STAMP);
+    assert.equal(readSessionToken(token.replace("j.smith", "j"), same), null);
+    assert.equal(readSessionToken(`x.${token}`, same), null);
   });
 
   it("rejects an expired token", () => {
     const past = Date.now() - SESSION_TTL_MS - 60 * 1000;
-    assert.equal(readSessionToken(issueSessionToken("amar", past)), null);
+    assert.equal(readSessionToken(issueSessionToken("amar", STAMP, past), same), null);
   });
 
   it("keeps a sign-in for 30 days, not hours", () => {
     const twentyNineDaysAgo = Date.now() - 29 * 24 * 60 * 60 * 1000;
-    assert.equal(readSessionToken(issueSessionToken("amar", twentyNineDaysAgo))?.username, "amar");
+    assert.equal(readSessionToken(issueSessionToken("amar", STAMP, twentyNineDaysAgo), same)?.username, "amar");
   });
 
   it("rejects junk without throwing", () => {
     for (const bad of ["", "a.b.c.d", "....", "x".repeat(900)]) {
-      assert.equal(readSessionToken(bad), null);
+      assert.equal(readSessionToken(bad, same), null);
     }
   });
 });

@@ -103,6 +103,13 @@ export async function collectAttachments(
     try {
       const m = await client.messages(r.messageSid).fetch();
       if (m.to !== ownNumber && m.from !== ownNumber) return { error: "Message not found.", status: 404 };
+      // The attachment has to be one of *that* text's attachments. The
+      // check above only proves the text is ours; without this, pairing
+      // our own message SID with an attachment SID from someone else's
+      // text would rest entirely on Twilio refusing the mismatched path,
+      // which is not something its API documents.
+      const attached = await client.messages(r.messageSid).media.list({ limit: 20 });
+      if (!attached.some((a) => a.sid === r.mediaSid)) return { error: "Message not found.", status: 404 };
       const { bytes, contentType } = await fetchTwilioMedia(r.messageSid, r.mediaSid, MAX_MEDIA_BYTES);
       if (!(contentType in MEDIA_TYPES)) return { error: "That kind of attachment cannot be forwarded.", status: 400 };
       total += bytes.byteLength;

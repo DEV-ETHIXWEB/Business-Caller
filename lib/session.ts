@@ -9,8 +9,8 @@ import { sign, verify } from "./secrets";
 // sat in storage any script on the page could read, and - because nothing
 // else identified a session - could not be revoked without changing
 // APP_USERS and redeploying. A token fixes all three: it expires on its
-// own, it is useless after `issuedAt` passes the user's cutoff, and the
-// password is sent exactly once, at sign-in.
+// own, it stops working the moment that person's password is changed (see
+// "credential" below), and the password is sent exactly once, at sign-in.
 //
 // Format: <username>.<issuedAt>.<expiresAt>.<hmac>, all base64url-free
 // ASCII so it survives JSON and headers untouched. The HMAC covers every
@@ -22,8 +22,7 @@ import { sign, verify } from "./secrets";
 // sliding window: someone who uses the dialer at least once a month is
 // never asked to sign in again on that device. It used to be 12 hours,
 // which meant anyone who closed the tab overnight was signed out every
-// morning. Signing out, or a password change that breaks verification,
-// still ends it.
+// morning. A password change ends it on every device at once.
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SEPARATOR = ".";
 
@@ -37,10 +36,21 @@ function payload(username: string, issuedAt: number, expiresAt: number): string 
   return `${username}${SEPARATOR}${issuedAt}${SEPARATOR}${expiresAt}`;
 }
 
-export function issueSessionToken(username: string, now = Date.now()): string {
+// The signature also covers a fingerprint of the person's current password
+// hash (lib/auth.ts credentialStamp), which is never put in the token
+// itself. Change the password in APP_USERS and the fingerprint changes, so
+// every token that person holds - on every device, including one somebody
+// copied - stops verifying. Without it, a token kept working for its full
+// 30 days after a password change, and because each use swaps it for a
+// fresh one, a stolen token could be kept alive indefinitely.
+function signed(body: string, credential: string): string {
+  return sign("session-token", `${body}|${credential}`);
+}
+
+export function issueSessionToken(username: string, credential: string, now = Date.now()): string {
   const expiresAt = now + TOKEN_TTL_MS;
   const body = payload(username, now, expiresAt);
-  return `${body}${SEPARATOR}${sign("session-token", body)}`;
+  return `${body}${SEPARATOR}${signed(body, credential)}`;
 }
 
 /**
@@ -48,18 +58,31 @@ export function issueSessionToken(username: string, now = Date.now()): string {
  * or not signed by this server. Never throws - a bad token is an ordinary
  * "not signed in", not an error.
  */
-export function readSessionToken(token: string, now = Date.now()): SessionClaims | null {
+export function readSessionToken(
+  token: string,
+  credentialFor: (username: string) => string | null,
+  now = Date.now(),
+): SessionClaims | null {
   if (typeof token !== "string" || token.length > 512) return null;
+  // Split from the right: the last three fields are numbers and a hex
+  // signature, which never contain a dot, but a username can ("j.smith").
+  // Splitting from the left rejected every token such a user was issued,
+  // so they were signed out on every request.
   const parts = token.split(SEPARATOR);
-  if (parts.length !== 4) return null;
-  const [username, issuedRaw, expiresRaw, signature] = parts;
+  if (parts.length < 4) return null;
+  const signature = parts.pop()!;
+  const expiresRaw = parts.pop()!;
+  const issuedRaw = parts.pop()!;
+  const username = parts.join(SEPARATOR);
   const issuedAt = Number(issuedRaw);
   const expiresAt = Number(expiresRaw);
   if (!username || !Number.isSafeInteger(issuedAt) || !Number.isSafeInteger(expiresAt)) return null;
   if (now >= expiresAt) return null;
   // Checked after the cheap structural tests so a flood of junk tokens
   // doesn't make the server do HMAC work for every one of them.
-  if (!verify("session-token", payload(username, issuedAt, expiresAt), signature)) return null;
+  const credential = credentialFor(username);
+  if (credential === null) return null;
+  if (!verify("session-token", `${payload(username, issuedAt, expiresAt)}|${credential}`, signature)) return null;
   return { username, issuedAt, expiresAt };
 }
 

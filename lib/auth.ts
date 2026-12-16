@@ -1,8 +1,8 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getClientIp, rateLimit } from "./rateLimit";
 import { burnPasswordWork, verifyPassword } from "./password";
-import { readSessionToken } from "./session";
+import { issueSessionToken, readSessionToken } from "./session";
 import { findUserByUsername, type AppUser } from "./users";
 
 function safeEqual(a: string, b: string): boolean {
@@ -37,11 +37,33 @@ export function verifyUserCredentials(username: string, password: string): AppUs
   return user;
 }
 
+/**
+ * A fingerprint of the user's current password entry, mixed into every
+ * session token's signature (see lib/session.ts). Changing the password
+ * changes this, which ends all of that person's sessions. It is a hash of
+ * the stored hash, and it never leaves the server.
+ */
+export function credentialStamp(user: AppUser): string {
+  return createHash("sha256")
+    .update(user.passwordHash ?? `plain:${user.password ?? ""}`)
+    .digest("hex")
+    .slice(0, 32);
+}
+
+/** The session token to hand this user. */
+export function issueSessionFor(user: AppUser): string {
+  return issueSessionToken(user.username, credentialStamp(user));
+}
+
 /** The user a valid session token belongs to, or null. */
 export function userFromSessionToken(token: string): AppUser | null {
-  const claims = readSessionToken(token);
-  if (!claims) return null;
-  return findUserByUsername(claims.username) ?? null;
+  let user: AppUser | undefined;
+  const claims = readSessionToken(token, (username) => {
+    // Exact match only: the token carries the account's own spelling.
+    user = findUserByUsername(username);
+    return user && user.username === username ? credentialStamp(user) : null;
+  });
+  return claims && user ? user : null;
 }
 
 export interface RequireUserOptions {

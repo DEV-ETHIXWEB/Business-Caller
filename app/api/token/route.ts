@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import twilio from "twilio";
-import { userFromSessionToken, verifyUserCredentials } from "@/lib/auth";
+import { issueSessionFor, userFromSessionToken, verifyUserCredentials } from "@/lib/auth";
 import { checkLockout, clearFailures, recordFailure } from "@/lib/loginGuard";
 import { getClientIp, rateLimit } from "@/lib/rateLimit";
-import { issueSessionToken, SESSION_TTL_MS } from "@/lib/session";
+import { SESSION_TTL_MS } from "@/lib/session";
 import { getProfileClient, readProfile, type Profile } from "@/lib/profileStore";
 
 // Requires Node's crypto module (timingSafeEqual, and the twilio SDK's own
@@ -108,7 +108,7 @@ export async function POST(req: Request) {
     token: accessToken.toJwt(),
     // The browser's own credential from here on - it replaces the password
     // in every later API call, and in what the page keeps in storage.
-    sessionToken: issueSessionToken(user.username),
+    sessionToken: issueSessionFor(user),
     sessionTtlMs: SESSION_TTL_MS,
     // The account's own spelling of the username, whatever casing was
     // typed - the browser keys its saved settings and app lock by it.

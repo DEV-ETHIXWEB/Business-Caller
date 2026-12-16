@@ -27,7 +27,7 @@ export interface AppUser {
    * a logged env dump, a leaked backup - reads the password itself.
    */
   password?: string;
-  /** scrypt hash of the password, as `scrypt$<salt hex>$<key hex>`. Preferred. */
+  /** scrypt hash of the password, as `scrypt:<salt hex>:<key hex>` (see lib/password.ts). Preferred. */
   passwordHash?: string;
   /** This user's Twilio number, in E.164 - their caller ID and SMS sender. */
   phoneNumber: string;

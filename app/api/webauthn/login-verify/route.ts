@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { clearFailures } from "@/lib/loginGuard";
-import { issueSessionToken, SESSION_TTL_MS } from "@/lib/session";
+import { SESSION_TTL_MS } from "@/lib/session";
+import { issueSessionFor } from "@/lib/auth";
 import { verifyAuthenticationResponse, type AuthenticationResponseJSON } from "@simplewebauthn/server";
 import { getClientIp, rateLimit } from "@/lib/rateLimit";
 import { getRpID, getExpectedOrigin } from "@/lib/webauthn";
@@ -126,7 +127,7 @@ export async function POST(req: Request) {
   await clearFailures(user.username);
   return NextResponse.json({
     username: user.username,
-    sessionToken: issueSessionToken(user.username),
+    sessionToken: issueSessionFor(user),
     sessionTtlMs: SESSION_TTL_MS,
   });
 }

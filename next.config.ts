@@ -31,6 +31,12 @@ const BASE_SECURITY_HEADERS = [
   // search index, and robots.ts says the same thing to crawlers that read
   // robots.txt rather than headers.
   { key: "X-Robots-Tag", value: "noindex, nofollow" },
+  // Browsers only ever reach this app over HTTPS from then on, so a
+  // network that strips TLS can't serve a fake sign-in page. Vercel sends
+  // this itself only on *.vercel.app; a custom domain needs it from here.
+  // No includeSubDomains: that would bind every other subdomain of a
+  // custom domain to HTTPS too, which is not this app's call to make.
+  { key: "Strict-Transport-Security", value: "max-age=31536000" },
 ];
 
 // Set on Vercel at build time; absent locally, where the default is fine.

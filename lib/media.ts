@@ -96,6 +96,13 @@ export async function fetchTwilioMedia(messageSid: string, mediaSid: string, max
   const source = `${base}/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Messages/${messageSid}/Media/${mediaSid}`;
   const upstream = await fetch(source, { headers: { Authorization: `Basic ${auth}` }, redirect: "follow" });
   if (!upstream.ok) throw new MediaFetchError(upstream.status);
+  // Refuse an oversized file before reading it into memory, when the size
+  // is declared; the check after reading still covers when it is not.
+  const declared = Number(upstream.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await upstream.body?.cancel();
+    throw new MediaFetchError(413);
+  }
   const bytes = Buffer.from(await upstream.arrayBuffer());
   if (bytes.byteLength > maxBytes) throw new MediaFetchError(413);
   return { bytes, contentType: (upstream.headers.get("content-type") ?? "application/octet-stream").split(";")[0].trim() };
