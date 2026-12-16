@@ -159,3 +159,31 @@ export function dropResends(leads: Lead[], windowMs = RESEND_WINDOW_MS): Lead[] 
   }
   return kept;
 }
+
+/**
+ * Whether a lead is still "new" to this person.
+ *
+ * Read state is a single watermark - the arrival time of the newest lead
+ * when they last pressed "Mark all as read" - rather than a list of every
+ * SID they have seen. A watermark never grows, and anything that arrives
+ * after it is new by definition, which is exactly what the badge is for.
+ * A lead they have claimed is dealt with, so it is never new either.
+ */
+export function isUnreadLead(lead: Lead, readUpTo: number, claimedSids: readonly string[]): boolean {
+  return lead.at > readUpTo && !claimedSids.includes(lead.sid);
+}
+
+/** The number on the Leads badge: urgent jobs that are still new. */
+export function unreadUrgentCount(leads: readonly Lead[], readUpTo: number, claimedSids: readonly string[]): number {
+  return leads.filter((l) => l.priority === "urgent" && isUnreadLead(l, readUpTo, claimedSids)).length;
+}
+
+/**
+ * The watermark "Mark all as read" should store: the newest lead's own
+ * arrival time, not the device clock. A phone whose clock runs a few
+ * minutes fast would otherwise mark as read a lead that lands moments
+ * later, and the badge would never show it.
+ */
+export function readWatermark(leads: readonly Lead[], previous: number): number {
+  return leads.reduce((max, l) => (l.at > max ? l.at : max), previous);
+}

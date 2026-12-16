@@ -12,7 +12,7 @@ import {
 import { isValidE164, normalizePhoneNumber, normalizeForLine, likelyMissingCountryCode } from "@/lib/phone";
 import { allNumbers, byName, contactMatches, findContactByNumber, nameForNumber, numberMatches, type Contact } from "@/lib/contacts";
 import { blockedToToggle } from "@/lib/blockedList";
-import type { Lead } from "@/lib/leads";
+import { readWatermark, unreadUrgentCount, type Lead } from "@/lib/leads";
 import type { ConversationSummary, ThreadMessage } from "@/lib/messageThread";
 import type { CallLogEntry } from "@/lib/callLog";
 import type { PublicCredentialInfo } from "@/lib/webauthn";
@@ -812,6 +812,11 @@ export default function Dialer() {
   // useState, so every reload showed claimed jobs as unclaimed again and
   // invited exactly that.
   const [claimedSids, setClaimedSids] = useState<string[]>([]);
+  // "Mark all as read" on the Leads screen: the arrival time of the newest
+  // lead when it was last pressed. Leads at or before it no longer count
+  // towards the badge, but stay in the list - clearing the count must
+  // never cost anyone a job. Per username in localStorage, like claims.
+  const [leadsReadUpTo, setLeadsReadUpTo] = useState(0);
   const [callLog, setCallLog] = useState<CallLogEntry[]>([]);
   const [callLogLoading, setCallLogLoading] = useState(false);
   // True when Twilio had more history than one fetch covers, so the list
@@ -2073,6 +2078,34 @@ export default function Dialer() {
     return () => clearTimeout(timer);
   }, [claimedKey]);
 
+  const leadsReadKey = signedInUsername ? `dialer_leads_read:${signedInUsername}` : "";
+
+  useEffect(() => {
+    if (!leadsReadKey) return;
+    // Next tick, for the same reason as the claims loader above.
+    const timer = setTimeout(() => {
+      try {
+        const stored = Number(localStorage.getItem(leadsReadKey));
+        setLeadsReadUpTo(Number.isFinite(stored) && stored > 0 ? stored : 0);
+      } catch {
+        setLeadsReadUpTo(0);
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [leadsReadKey]);
+
+  const markAllLeadsRead = useCallback(() => {
+    const next = readWatermark(leads, leadsReadUpTo);
+    if (next === leadsReadUpTo) return;
+    setLeadsReadUpTo(next);
+    if (!leadsReadKey) return;
+    try {
+      localStorage.setItem(leadsReadKey, String(next));
+    } catch {
+      // Storage unavailable: the badge is cleared for this session only.
+    }
+  }, [leads, leadsReadUpTo, leadsReadKey]);
+
   // Contacts are shared across every device via app/api/contacts/route.ts -
   // fetched once on unlock, then re-fetched after every add/delete so this
   // browser's list stays in sync with whatever it just wrote.
@@ -2859,6 +2892,7 @@ export default function Dialer() {
     setConversations([]);
     setLeads([]);
     setClaimedSids([]);
+    setLeadsReadUpTo(0);
     setLeadsSearch("");
     setCallsSearch("");
     setContactsSearch("");
@@ -3517,7 +3551,9 @@ export default function Dialer() {
     }
   }
 
-  const urgentLeadCount = leads.filter((l) => l.priority === "urgent" && !claimedSids.includes(l.sid)).length;
+  // Only urgent jobs that are still new: "Mark all as read" resets this
+  // without touching the leads themselves.
+  const urgentLeadCount = unreadUrgentCount(leads, leadsReadUpTo, claimedSids);
 
   const leadsTabBody = (
     <LeadsView
@@ -3534,6 +3570,12 @@ export default function Dialer() {
       }}
       onClaim={(lead) => void handleClaimLead(lead)}
       claimedSids={claimedSids}
+      readUpTo={leadsReadUpTo}
+      onMarkAllRead={() => {
+        playTap();
+        markAllLeadsRead();
+        setToast("All leads marked as read");
+      }}
       relativeDay={relativeDay}
     />
   );
@@ -5267,7 +5309,7 @@ export default function Dialer() {
                   activeTab === "leads" ? "bg-white text-[#C0272D] ring-[#C0272D]" : "bg-[#C0272D] text-white ring-white dark:ring-[#0c0d10]"
                 }`}
                 role="status"
-                aria-label={`${urgentLeadCount} urgent`}
+                aria-label={`${urgentLeadCount} new urgent ${urgentLeadCount === 1 ? "lead" : "leads"}`}
               >
                 {urgentLeadCount > 9 ? "9+" : urgentLeadCount}
               </span>
@@ -5417,7 +5459,7 @@ export default function Dialer() {
                     activeTab === "leads" ? "bg-white text-[#C0272D] ring-[#C0272D]" : "bg-[#C0272D] text-white ring-white dark:ring-[#0c0d10]"
                   }`}
                   role="status"
-                  aria-label={`${urgentLeadCount} urgent`}
+                  aria-label={`${urgentLeadCount} new urgent ${urgentLeadCount === 1 ? "lead" : "leads"}`}
                 >
                   {urgentLeadCount > 9 ? "9+" : urgentLeadCount}
                 </span>

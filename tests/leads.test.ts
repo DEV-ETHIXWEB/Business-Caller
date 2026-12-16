@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { byUrgencyThenRecency, dropResends, looksLikeLead, parseLead, type Lead } from "@/lib/leads";
+import { byUrgencyThenRecency, dropResends, isUnreadLead, looksLikeLead, parseLead, readWatermark, unreadUrgentCount, type Lead } from "@/lib/leads";
 
 // Verbatim from the live account - the exact shape the answering service sends.
 const URGENT = `🔧 New Lead — URGENT
@@ -132,5 +132,44 @@ describe("repeat sends vs repeat calls", () => {
 
   it("handles an empty list", () => {
     assert.deepEqual(dropResends([]), []);
+  });
+});
+
+describe("marking leads as read", () => {
+  const lead = (sid: string, at: number, priority: Lead["priority"] = "urgent"): Lead => ({
+    sid,
+    at,
+    toNumber: "+12064523433",
+    fromNumber: "+12068956963",
+    customerName: sid,
+    priority,
+    raw: sid,
+  });
+  const leads = [lead("a", 100), lead("b", 200), lead("c", 300, "routine")];
+
+  it("counts every unclaimed urgent lead before anything is marked read", () => {
+    assert.equal(unreadUrgentCount(leads, 0, []), 2);
+  });
+
+  it("clears the count without removing any lead", () => {
+    const readUpTo = readWatermark(leads, 0);
+    assert.equal(readUpTo, 300);
+    assert.equal(unreadUrgentCount(leads, readUpTo, []), 0);
+    assert.equal(leads.length, 3);
+  });
+
+  it("counts a lead that arrives after marking read", () => {
+    const readUpTo = readWatermark(leads, 0);
+    assert.equal(unreadUrgentCount([...leads, lead("d", 400)], readUpTo, []), 1);
+  });
+
+  it("never moves the watermark backwards", () => {
+    assert.equal(readWatermark([lead("a", 100)], 500), 500);
+    assert.equal(readWatermark([], 500), 500);
+  });
+
+  it("does not count claimed leads", () => {
+    assert.equal(unreadUrgentCount(leads, 0, ["a"]), 1);
+    assert.equal(isUnreadLead(leads[0], 0, ["a"]), false);
   });
 });

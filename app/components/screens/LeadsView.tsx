@@ -1,8 +1,8 @@
 "use client";
 
 import { Avatar } from "../Avatar";
-import { MapPinIcon, MessageIcon, PhoneIcon } from "../icons";
-import { mapLink, type Lead, type LeadPriority } from "@/lib/leads";
+import { DoubleCheckIcon, MapPinIcon, MessageIcon, PhoneIcon } from "../icons";
+import { isUnreadLead, mapLink, unreadUrgentCount, type Lead, type LeadPriority } from "@/lib/leads";
 
 // The day's new work, as a list of jobs rather than a chat thread.
 //
@@ -43,6 +43,10 @@ export interface LeadsViewProps {
   /** Texts the claim word back to the answering service. */
   onClaim: (lead: Lead) => void;
   claimedSids: string[];
+  /** Leads that arrived at or before this were marked read. */
+  readUpTo: number;
+  /** Clears the badge without removing any lead. */
+  onMarkAllRead: () => void;
   relativeDay: (at: number) => string;
 }
 
@@ -55,6 +59,8 @@ export function LeadsView({
   onMessage,
   onClaim,
   claimedSids,
+  readUpTo,
+  onMarkAllRead,
   relativeDay,
 }: LeadsViewProps) {
   const q = search.trim().toLowerCase();
@@ -66,19 +72,35 @@ export function LeadsView({
       )
     : leads;
 
-  const urgentCount = leads.filter((l) => l.priority === "urgent" && !claimedSids.includes(l.sid)).length;
+  // The same number as the nav badge, so the two never disagree.
+  const urgentCount = unreadUrgentCount(leads, readUpTo, claimedSids);
+  const hasUnread = leads.some((l) => isUnreadLead(l, readUpTo, claimedSids));
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold tracking-wide text-slate-900 dark:text-white">Leads</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          {loading && <span className="text-[0.625rem] text-slate-400 dark:text-slate-500">syncing…</span>}
           {urgentCount > 0 && (
-            <span className="rounded-full bg-[#C0272D] px-2 py-0.5 text-[0.625rem] font-bold text-white" role="status">
-              {urgentCount} urgent
+            <span className="whitespace-nowrap rounded-full bg-[#C0272D] px-2 py-0.5 text-[0.625rem] font-bold text-white" role="status">
+              {urgentCount} new urgent
             </span>
           )}
-          {loading && <span className="text-[0.625rem] text-slate-400 dark:text-slate-500">syncing…</span>}
+          {hasUnread && (
+            <button
+              type="button"
+              onClick={onMarkAllRead}
+              title="Clear the new-lead count. Your leads stay in the list."
+              aria-label="Mark all leads as read"
+              className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/60 bg-white/70 px-2.5 py-1 text-[0.6875rem] font-semibold text-slate-600 transition-all hover:text-[#C0272D] active:scale-95 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:text-[#ff8087]"
+            >
+              <DoubleCheckIcon className="h-3.5 w-3.5" />
+              {/* Shorter on a narrow phone, where the full label wrapped. */}
+              <span className="sm:hidden">Mark all read</span>
+              <span className="hidden sm:inline">Mark all as read</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -104,6 +126,7 @@ export function LeadsView({
         {visible.map((lead) => {
           const style = PRIORITY_STYLES[lead.priority];
           const claimed = claimedSids.includes(lead.sid);
+          const unread = isUnreadLead(lead, readUpTo, claimedSids);
           return (
             <div
               key={lead.sid}
@@ -127,6 +150,11 @@ export function LeadsView({
                     <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[0.625rem] font-bold uppercase tracking-wide ${style.chip}`}>
                       {style.label}
                     </span>
+                    {unread && (
+                      <span className="shrink-0 text-[0.625rem] font-bold uppercase tracking-wide text-[#C0272D] dark:text-[#ff8087]">
+                        New
+                      </span>
+                    )}
                     {lead.jobType && (
                       <span className="min-w-0 max-w-[8rem] truncate text-[0.625rem] uppercase tracking-wide text-slate-400 dark:text-slate-500">
                         {lead.jobType}
