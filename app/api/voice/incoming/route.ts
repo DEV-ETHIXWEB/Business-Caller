@@ -2,7 +2,7 @@ import { NextResponse, after } from "next/server";
 import twilio from "twilio";
 import { isValidE164, normalizePhoneNumber } from "@/lib/phone";
 import { getClientIp, rateLimit } from "@/lib/rateLimit";
-import { findUserByPhoneNumber } from "@/lib/users";
+import { findUserForIncoming } from "@/lib/users";
 import { lookupContactName } from "@/lib/callerName";
 import { isBlocked, readCallRules, shouldSilence } from "@/lib/callRules";
 import { sendPush } from "@/lib/push";
@@ -84,7 +84,7 @@ export async function POST(req: Request) {
   // `To` is the Twilio number that was dialled, which is the only thing
   // saying whose call this is.
   const calledNumber = normalizePhoneNumber(params.To ?? "");
-  const user = isValidE164(calledNumber) ? findUserByPhoneNumber(calledNumber) : undefined;
+  const user = isValidE164(calledNumber) ? findUserForIncoming(calledNumber) : undefined;
   if (!user) {
     console.warn(`[api/voice/incoming] Call to a number not in APP_USERS: ${params.To}`);
     return sayAndHangup("This number is not in service.");
@@ -159,7 +159,13 @@ export async function POST(req: Request) {
 
   // The browser dialer. If nobody is signed in on it, this branch simply
   // fails to connect and the <Number> below (when configured) still rings.
-  dial.client(user.identity);
+  //
+  // `line` tells the dialer which of this person's numbers was called -
+  // with several numbers on one login, "on (720) 783-2385" on the ringing
+  // screen is how they know which business is being rung before answering.
+  const client = dial.client();
+  client.identity(user.identity);
+  client.parameter({ name: "line", value: user.phoneNumber });
   if (user.forwardTo) dial.number(user.forwardTo);
 
   return xmlResponse(vr.toString());

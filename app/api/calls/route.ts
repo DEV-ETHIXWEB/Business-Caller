@@ -38,56 +38,71 @@ export async function POST(req: Request) {
   const { user } = auth.data;
 
   const client = getClient();
-  const ourNumber = user.phoneNumber;
 
   try {
-    const [outbound, inbound] = await Promise.all([
-      client.calls.list({ from: ourNumber, limit: FETCH_LIMIT }),
-      client.calls.list({ to: ourNumber, limit: FETCH_LIMIT }),
-    ]);
+    // Every number this login can use, not just the one picked in "Calling
+    // from": a call missed on another of their numbers must still show up
+    // here, tagged with its line, or it would be invisible until they
+    // happened to switch to that number. Most logins have one number, which
+    // makes this exactly the two queries it always was.
+    const perLine = await Promise.all(
+      user.lines.map(async (ourNumber) => {
+        const [outbound, inbound] = await Promise.all([
+          client.calls.list({ from: ourNumber, limit: FETCH_LIMIT }),
+          client.calls.list({ to: ourNumber, limit: FETCH_LIMIT }),
+        ]);
+        return { ourNumber, outbound, inbound };
+      }),
+    );
 
     const bySid = new Map<string, CallLogEntry>();
-    for (const c of outbound) {
-      // Everyone in APP_USERS shares one Twilio account, so calling a
-      // colleague's number leaves two Call records with the same `from` and
-      // `to`: the leg that left our number, and the one that arrived at
-      // theirs. Both come back from the query above, which showed the one
-      // call twice. Only our own side of a call belongs in our history -
-      // the colleague's copy is a row in *their* history.
-      if (c.direction === "inbound") continue;
-      bySid.set(c.sid, {
-        sid: c.sid,
-        direction: "outbound",
-        with: c.to,
-        status: c.status,
-        durationSeconds: Number(c.duration) || 0,
-        at: (c.startTime ?? c.dateCreated ?? new Date()).getTime(),
-      });
-    }
-    for (const c of inbound) {
-      // The mirror of the rule above: a record that reached our number is
-      // ours only when it is the inbound leg. The outbound leg a colleague's
-      // call created on its way here is theirs.
-      //
-      // The <Dial> that rings the browser (and any forwarding phone) is an
-      // outbound leg too, but its `to` is "client:<identity>" or the
-      // forwarding number rather than our own, so it never reaches either
-      // query - an answered incoming call still logs as the single inbound
-      // row the caller actually made.
-      if (c.direction !== "inbound") continue;
-      if (bySid.has(c.sid)) continue;
-      bySid.set(c.sid, {
-        sid: c.sid,
-        direction: "inbound",
-        with: c.from,
-        status: c.status,
-        durationSeconds: Number(c.duration) || 0,
-        at: (c.startTime ?? c.dateCreated ?? new Date()).getTime(),
-      });
+    let truncated = false;
+    for (const { ourNumber, outbound, inbound } of perLine) {
+      if (outbound.length >= FETCH_LIMIT || inbound.length >= FETCH_LIMIT) truncated = true;
+      for (const c of outbound) {
+        // Everyone in APP_USERS shares one Twilio account, so calling a
+        // colleague's number leaves two Call records with the same `from`
+        // and `to`: the leg that left our number, and the one that arrived
+        // at theirs. Both come back from the query above, which showed the
+        // one call twice. Only our own side of a call belongs in our
+        // history - the colleague's copy is a row in *their* history.
+        if (c.direction === "inbound") continue;
+        if (bySid.has(c.sid)) continue;
+        bySid.set(c.sid, {
+          sid: c.sid,
+          direction: "outbound",
+          with: c.to,
+          status: c.status,
+          durationSeconds: Number(c.duration) || 0,
+          at: (c.startTime ?? c.dateCreated ?? new Date()).getTime(),
+          line: ourNumber,
+        });
+      }
+      for (const c of inbound) {
+        // The mirror of the rule above: a record that reached our number is
+        // ours only when it is the inbound leg. The outbound leg a
+        // colleague's call created on its way here is theirs.
+        //
+        // The <Dial> that rings the browser (and any forwarding phone) is an
+        // outbound leg too, but its `to` is "client:<identity>" or the
+        // forwarding number rather than our own, so it never reaches either
+        // query - an answered incoming call still logs as the single inbound
+        // row the caller actually made.
+        if (c.direction !== "inbound") continue;
+        if (bySid.has(c.sid)) continue;
+        bySid.set(c.sid, {
+          sid: c.sid,
+          direction: "inbound",
+          with: c.from,
+          status: c.status,
+          durationSeconds: Number(c.duration) || 0,
+          at: (c.startTime ?? c.dateCreated ?? new Date()).getTime(),
+          line: ourNumber,
+        });
+      }
     }
 
     const calls = Array.from(bySid.values()).sort((a, b) => b.at - a.at);
-    const truncated = outbound.length >= FETCH_LIMIT || inbound.length >= FETCH_LIMIT;
     return NextResponse.json({ calls, truncated });
   } catch (err) {
     console.error("[api/calls] Twilio fetch failed:", err);
@@ -115,7 +130,8 @@ export async function DELETE(req: Request) {
   const client = getClient();
   try {
     const call = await client.calls(sid).fetch();
-    if (call.to !== user.phoneNumber && call.from !== user.phoneNumber) {
+    // Any of this login's numbers - the Calls tab lists all of them.
+    if (!user.lines.includes(call.to) && !user.lines.includes(call.from)) {
       return NextResponse.json({ error: "Call not found." }, { status: 404 });
     }
     await client.calls(sid).remove();

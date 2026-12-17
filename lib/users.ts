@@ -48,6 +48,17 @@ export interface AppUser {
    * dialer rings.
    */
   forwardTo?: string;
+  /**
+   * Optional: more Twilio numbers (E.164) this person can use from the same
+   * login, beside `phoneNumber`. The dialer shows a "Calling from" switcher
+   * over all of them, and calls, texts and history follow whichever one is
+   * picked. Calls and texts arriving on these numbers go to this person
+   * *only* - even when another login has the same number as its own
+   * `phoneNumber`, it no longer rings there. See findUserForIncoming.
+   */
+  extraNumbers?: string[];
+  /** Every number this person may use: `phoneNumber` first, then `extraNumbers`. */
+  lines: string[];
 }
 
 interface RawAppUser {
@@ -57,6 +68,26 @@ interface RawAppUser {
   phoneNumber?: unknown;
   label?: unknown;
   forwardTo?: unknown;
+  extraNumbers?: unknown;
+}
+
+/** Keeps only valid, distinct E.164 numbers, dropping the primary number. */
+function parseExtraNumbers(value: unknown, primary: string, username: string): string[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) {
+    console.error(`[lib/users] "${username}": extraNumbers must be an array of E.164 numbers; ignored.`);
+    return [];
+  }
+  const out: string[] = [];
+  for (const n of value) {
+    const num = typeof n === "string" ? n.trim() : "";
+    if (!/^\+[1-9]\d{6,14}$/.test(num)) {
+      console.error(`[lib/users] "${username}": skipping an extraNumbers entry that is not E.164.`);
+      continue;
+    }
+    if (num !== primary && !out.includes(num)) out.push(num);
+  }
+  return out;
 }
 
 function isNonEmptyString(value: unknown): value is string {
@@ -97,6 +128,7 @@ function parseUsers(): AppUser[] {
         `[lib/users] "${entry.username}" still uses a plaintext password. Replace "password" with "passwordHash" - see README, Environment variables.`,
       );
     }
+    const extraNumbers = parseExtraNumbers(entry.extraNumbers, entry.phoneNumber, entry.username);
     users.push({
       username: entry.username,
       ...(isNonEmptyString(entry.password) ? { password: entry.password } : {}),
@@ -105,7 +137,20 @@ function parseUsers(): AppUser[] {
       label: entry.label,
       identity: `dialer-${entry.username}`,
       ...(isNonEmptyString(entry.forwardTo) ? { forwardTo: entry.forwardTo.trim() } : {}),
+      ...(extraNumbers.length ? { extraNumbers } : {}),
+      lines: [entry.phoneNumber, ...extraNumbers],
     });
+  }
+  // An extra number given to two people would ring only whichever comes
+  // first in APP_USERS (see findUserForIncoming) - say so rather than let the
+  // second person wonder why their calls never arrive.
+  const claimed = new Map<string, string>();
+  for (const u of users) {
+    for (const n of u.extraNumbers ?? []) {
+      const other = claimed.get(n);
+      if (other) console.warn(`[lib/users] ${n} is in extraNumbers for both "${other}" and "${u.username}"; calls to it ring "${other}" only.`);
+      else claimed.set(n, u.username);
+    }
   }
   return users;
 }
@@ -117,6 +162,21 @@ let cachedUsers: AppUser[] | null = null;
 export function getUsers(): AppUser[] {
   if (!cachedUsers) cachedUsers = parseUsers();
   return cachedUsers;
+}
+
+/**
+ * The same user, acting on one of their own lines. Every route reads
+ * `user.phoneNumber` as "our number" - for caller ID, the SMS sender, and
+ * which calls and texts are theirs - so swapping it here is what makes the
+ * whole app follow the number picked in the dialer. A line the user does
+ * not have is ignored and they stay on their own number: a browser can
+ * never borrow someone else's number by naming it.
+ */
+export function withLine(user: AppUser, line: unknown): AppUser {
+  if (typeof line !== "string" || line === user.phoneNumber) return user;
+  const wanted = line.trim();
+  if (!user.lines.includes(wanted)) return user;
+  return { ...user, phoneNumber: wanted };
 }
 
 /**
@@ -144,4 +204,17 @@ export function findUserByIdentity(identity: string): AppUser | undefined {
  * person is the Twilio number that was dialled. */
 export function findUserByPhoneNumber(phoneNumber: string): AppUser | undefined {
   return getUsers().find((u) => u.phoneNumber === phoneNumber);
+}
+
+/**
+ * Who a call or text arriving on `phoneNumber` goes to, already switched
+ * onto that line (see withLine). Someone who has it in `extraNumbers` wins
+ * over the login whose own number it is: that is the whole point of handing
+ * a person several numbers - calls to all of them reach that person alone.
+ */
+export function findUserForIncoming(phoneNumber: string): AppUser | undefined {
+  const users = getUsers();
+  const user =
+    users.find((u) => u.extraNumbers?.includes(phoneNumber)) ?? users.find((u) => u.phoneNumber === phoneNumber);
+  return user ? withLine(user, phoneNumber) : undefined;
 }

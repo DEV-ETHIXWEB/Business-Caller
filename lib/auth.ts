@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getClientIp, rateLimit } from "./rateLimit";
 import { burnPasswordWork, verifyPassword } from "./password";
 import { issueSessionToken, readSessionToken } from "./session";
-import { findUserByUsername, type AppUser } from "./users";
+import { findUserByUsername, withLine, type AppUser } from "./users";
 
 function safeEqual(a: string, b: string): boolean {
   const bufA = Buffer.from(a, "utf8");
@@ -152,5 +152,8 @@ export async function requireUser(
     };
   }
 
-  return { ok: true, data: { user, body: fields } };
+  // The number picked in the dialer's "Calling from" switcher, sent as
+  // `line` with every request. withLine ignores a number that isn't one of
+  // this user's own, so they simply stay on their main number.
+  return { ok: true, data: { user: withLine(user, fields.line), body: fields } };
 }

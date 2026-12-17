@@ -171,6 +171,34 @@ the number.
 
 Leave `forwardTo` out and only the browser rings.
 
+### One login with several numbers
+
+Give a person an `extraNumbers` list and their one login can use all of
+them:
+
+```jsonc
+{ "username": "amar", "passwordHash": "...", "phoneNumber": "+12064523433",
+  "label": "Amar",
+  "extraNumbers": ["+18722784999", "+17207832385", "+12068956963"] }
+```
+
+- The dialer shows a **Calling from** switcher over all of their numbers.
+  Calls, texts and the Texts/Leads lists follow the one picked; the Calls
+  list shows every number, each row saying which one, and calling back
+  from a row uses that row's number.
+- A call or text to **any** of those numbers goes to this person **only** -
+  even a number that is another login's own `phoneNumber` stops ringing
+  there (that login can still call and text out from it). Their blocked
+  list, Do Not Disturb and `forwardTo` apply on all of them, and the
+  ringing screen and notification say which number was called.
+- Nobody else can use a number that isn't theirs: the server checks every
+  call and text against the login's own list.
+- Each extra number's **A call comes in** (and **A message comes in**)
+  webhook must point at this app, exactly as in "Calls coming in" above -
+  that replaces whatever the number was connected to before.
+
+Only logins with more than one number see the switcher.
+
 ## 5. Test a real call
 
 1. Open the deployed URL, sign in with a username/password from `APP_USERS`,

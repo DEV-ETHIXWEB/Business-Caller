@@ -13,4 +13,6 @@ export interface CallLogEntry {
   durationSeconds: number;
   /** Epoch milliseconds. */
   at: number;
+  /** Which of our own numbers the call was on - for a login with several. */
+  line: string;
 }

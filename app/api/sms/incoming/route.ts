@@ -2,7 +2,7 @@ import { NextResponse, after } from "next/server";
 import twilio from "twilio";
 import { isValidE164, normalizePhoneNumber } from "@/lib/phone";
 import { getClientIp, rateLimit } from "@/lib/rateLimit";
-import { findUserByPhoneNumber } from "@/lib/users";
+import { findUserForIncoming } from "@/lib/users";
 import { lookupContactName } from "@/lib/callerName";
 import { isBlocked, readCallRules } from "@/lib/callRules";
 import { sendPush } from "@/lib/push";
@@ -76,7 +76,7 @@ export async function POST(req: Request) {
   }
 
   const toNumber = normalizePhoneNumber(params.To ?? "");
-  const user = isValidE164(toNumber) ? findUserByPhoneNumber(toNumber) : undefined;
+  const user = isValidE164(toNumber) ? findUserForIncoming(toNumber) : undefined;
   if (!user) {
     console.warn(`[api/sms/incoming] Text to a number not in APP_USERS: ${params.To}`);
     return xmlResponse();
@@ -101,7 +101,9 @@ export async function POST(req: Request) {
       await sendPush(user.username, {
         kind: "message",
         title: name ?? (isValidE164(from) ? from : "New message"),
-        body: preview(text, mediaCount),
+        // With several numbers on one login, say which one was texted -
+        // the reply has to go out from that same number.
+        body: user.lines.length > 1 ? `${preview(text, mediaCount)} · on ${user.phoneNumber}` : preview(text, mediaCount),
         number: isValidE164(from) ? from : "",
       });
     } catch (err) {

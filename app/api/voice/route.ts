@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import twilio from "twilio";
 import { isValidE164, normalizePhoneNumber } from "@/lib/phone";
 import { getClientIp, rateLimit } from "@/lib/rateLimit";
-import { findUserByIdentity } from "@/lib/users";
+import { findUserByIdentity, withLine } from "@/lib/users";
 
 // Requires Node's crypto module (via the twilio SDK's request validation),
 // so this must run on the Node.js runtime, not Edge.
@@ -75,7 +75,11 @@ export async function POST(req: Request) {
   // "client:<identity>"), so each person's outbound calls show their own
   // number without needing a separate TwiML App per person.
   const identity = params.From?.startsWith("client:") ? params.From.slice("client:".length) : "";
-  const user = identity ? findUserByIdentity(identity) : undefined;
+  // The dialer sends the number picked in its "Calling from" switcher as
+  // `Line`. withLine only accepts one of this user's own numbers, so a
+  // tampered value just falls back to their main number.
+  const owner = identity ? findUserByIdentity(identity) : undefined;
+  const user = owner ? withLine(owner, params.Line) : undefined;
   if (!user) {
     console.warn(`[api/voice] Rejected request from unexpected identity: ${params.From}`);
     return sayAndHangup("Unauthorized caller.", 403);

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import twilio from "twilio";
 import { issueSessionFor, userFromSessionToken, verifyUserCredentials } from "@/lib/auth";
+import { withLine } from "@/lib/users";
 import { checkLockout, clearFailures, recordFailure } from "@/lib/loginGuard";
 import { getClientIp, rateLimit } from "@/lib/rateLimit";
 import { SESSION_TTL_MS } from "@/lib/session";
@@ -115,7 +116,11 @@ export async function POST(req: Request) {
     username: user.username,
     identity: user.identity,
     ttlSeconds: TOKEN_TTL_SECONDS,
-    phoneNumber: user.phoneNumber,
+    // The line the dialer asked to be on (its "Calling from" switcher), when
+    // it is one of this user's own; otherwise their main number.
+    phoneNumber: withLine(user, fields.line).phoneNumber,
+    // Every number this login can switch between. Only one means no switcher.
+    lines: user.lines,
     label: user.label,
     avatarUrl: profile.avatarUrl,
     about: profile.about,

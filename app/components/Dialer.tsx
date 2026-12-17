@@ -68,6 +68,10 @@ const KEYPAD_DIGITS: { digit: string; letters: string }[] = [
 // localStorage rather than sessionStorage specifically so it survives the
 // browser being closed and reopened.
 const SESSION_KEY = "dialer_session";
+// Which of this login's numbers the dialer is on ("Calling from"), for a
+// login that has more than one. Sent with every request as `line`; the
+// server only accepts it if it is one of that login's own numbers.
+const LINE_KEY = "dialer_line";
 const MIC_GRANTED_KEY = "dialer_mic_granted";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -81,6 +85,30 @@ interface StoredSession {
 /** What gets spread into every API request body to say who is asking. */
 interface Credentials {
   token: string;
+  /** The number picked in the "Calling from" switcher, if any. */
+  line?: string;
+}
+
+function loadLine(): string {
+  try {
+    return localStorage.getItem(LINE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** "+12064523433" -> "+1 (206) 452-3433"; anything else as it is. */
+function formatLine(line: string): string {
+  const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(line);
+  return m ? `+1 (${m[1]}) ${m[2]}-${m[3]}` : line;
+}
+
+function saveLine(line: string) {
+  try {
+    localStorage.setItem(LINE_KEY, line);
+  } catch {
+    // Without storage the switch can't survive the reload; nothing else to do.
+  }
 }
 
 /**
@@ -109,7 +137,9 @@ function saveSession(username: string, sessionToken: string, ttlMs?: number) {
 
 function loadSession(): Credentials | null {
   const session = loadStoredSession();
-  return session ? { token: session.sessionToken } : null;
+  if (!session) return null;
+  const line = loadLine();
+  return line ? { token: session.sessionToken, line } : { token: session.sessionToken };
 }
 
 function loadStoredSession(): StoredSession | null {
@@ -137,6 +167,7 @@ function loadStoredSession(): StoredSession | null {
 function clearSession() {
   try {
     localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(LINE_KEY);
   } catch {
     // Nothing to clean up if storage is unavailable.
   }
@@ -436,7 +467,7 @@ function isSessionRejected(err: unknown): boolean {
 
 // Either a password (signing in) or an existing session token (renewing
 // the Twilio capability token while the session is still good).
-type TokenRequest = { username: string; password: string } | { token: string };
+type TokenRequest = ({ username: string; password: string } | { token: string }) & { line?: string };
 
 async function requestToken(credentials: TokenRequest): Promise<{
   token: string;
@@ -445,15 +476,18 @@ async function requestToken(credentials: TokenRequest): Promise<{
   username?: string;
   vapidPublicKey?: string;
   phoneNumber: string;
+  /** Every number this login can switch between (more than one = show the switcher). */
+  lines: string[];
   label: string;
   avatarUrl?: string;
   about?: string;
   status?: ProfileStatusValue;
 }> {
+  const line = credentials.line ?? loadLine();
   const res = await fetch("/api/token", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(credentials),
+    body: JSON.stringify(line ? { ...credentials, line } : credentials),
   });
 
   const data = (await res.json().catch(() => ({}))) as {
@@ -463,6 +497,7 @@ async function requestToken(credentials: TokenRequest): Promise<{
     username?: string;
     vapidPublicKey?: string | null;
     phoneNumber?: string;
+    lines?: unknown;
     label?: string;
     avatarUrl?: string;
     about?: string;
@@ -474,6 +509,17 @@ async function requestToken(credentials: TokenRequest): Promise<{
     throw new TokenRequestError(data.error || "Unable to unlock the dialer.", res.status);
   }
 
+  // The saved "Calling from" number is no longer one of this login's (it was
+  // taken off in APP_USERS): the server has already put us back on the main
+  // number, so forget the stale choice rather than keep sending it.
+  if (line && data.phoneNumber !== line) {
+    try {
+      localStorage.removeItem(LINE_KEY);
+    } catch {
+      // Nothing to clean up if storage is unavailable.
+    }
+  }
+
   return {
     token: data.token,
     sessionToken: data.sessionToken,
@@ -481,6 +527,7 @@ async function requestToken(credentials: TokenRequest): Promise<{
     username: data.username,
     vapidPublicKey: data.vapidPublicKey ?? undefined,
     phoneNumber: data.phoneNumber,
+    lines: Array.isArray(data.lines) ? data.lines.filter((l): l is string => typeof l === "string") : [data.phoneNumber],
     label: data.label ?? "",
     avatarUrl: data.avatarUrl,
     about: data.about,
@@ -773,6 +820,11 @@ export default function Dialer() {
   // Populated from /api/token once signed in - this dialer's own number,
   // shown as the caller ID and used to label the account.
   const [callerId, setCallerId] = useState("");
+  // This login's numbers; the "Calling from" switcher appears with two or more.
+  const [lines, setLines] = useState<string[]>([]);
+  // Which of those numbers the call on screen came in on. Calls to every
+  // one of them ring this same dialer, so the ringing screen says which.
+  const [callLine, setCallLine] = useState<string | null>(null);
   // Notifications that arrive with the app closed - the only thing that can
   // say who is calling before the call is answered.
   const [pushState, setPushState] = useState<PushState>("off");
@@ -883,7 +935,7 @@ export default function Dialer() {
   const [phoneError, setPhoneError] = useState<string | null>(null);
   // A number that looks like a US number missing its +1, and what it most
   // likely meant - shown as a question before anything is dialled.
-  const [dialSuggestion, setDialSuggestion] = useState<{ typed: string; suggested: string } | null>(null);
+  const [dialSuggestion, setDialSuggestion] = useState<{ typed: string; suggested: string; line: string } | null>(null);
 
   const [callStatus, setCallStatus] = useState<CallStatus>("ready");
   const [callError, setCallError] = useState<string | null>(null);
@@ -1702,6 +1754,7 @@ export default function Dialer() {
           return;
         }
         incomingRef.current = call;
+        setCallLine(call.customParameters.get("line") || null);
         setIncomingFrom(normalizePhoneNumber(call.parameters.From ?? "") || call.parameters.From || "Unknown number");
 
         // The caller gave up, or the call was picked up somewhere else (the
@@ -1822,11 +1875,12 @@ export default function Dialer() {
             if (cancelled) return;
           }
         }
-        const { token, sessionToken, sessionTtlMs, phoneNumber, label, avatarUrl: fetchedAvatarUrl, about: fetchedAbout, status: fetchedStatus, vapidPublicKey } = result;
+        const { token, sessionToken, sessionTtlMs, phoneNumber, lines: fetchedLines, label, avatarUrl: fetchedAvatarUrl, about: fetchedAbout, status: fetchedStatus, vapidPublicKey } = result;
         vapidKeyRef.current = vapidPublicKey ?? "";
         if (cancelled) return;
         saveSession(stored.username, sessionToken, sessionTtlMs);
         setCallerId(phoneNumber);
+        setLines(fetchedLines);
         setSignedInUsername(stored.username);
         setSignedInLabel(label);
         setAvatarUrl(fetchedAvatarUrl);
@@ -2254,7 +2308,7 @@ export default function Dialer() {
       const res = await fetch("/api/calls/hold", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...saved, browserCallSid, participantCallSid, hold }),
+        body: JSON.stringify({ ...saved, ...activeLineParam(), browserCallSid, participantCallSid, hold }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(data.error || "Could not update hold.");
@@ -2274,7 +2328,7 @@ export default function Dialer() {
     const saved = loadSession();
     if (!saved || !browserCallSid) return;
 
-    const normalized = normalizeForLine(addCallNumber, callerId);
+    const normalized = normalizeForLine(addCallNumber, callLine || callerId);
     if (!isValidE164(normalized)) {
       setCallActionError("Enter the number with its country code, e.g. +12065551234");
       return;
@@ -2285,7 +2339,7 @@ export default function Dialer() {
       const res = await fetch("/api/calls/add", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...saved, browserCallSid, to: normalized }),
+        body: JSON.stringify({ ...saved, ...activeLineParam(), browserCallSid, to: normalized }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(data.error || "Could not add the call.");
@@ -2310,7 +2364,7 @@ export default function Dialer() {
       const res = await fetch("/api/calls/merge", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...saved, browserCallSid }),
+        body: JSON.stringify({ ...saved, ...activeLineParam(), browserCallSid }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(data.error || "Could not merge.");
@@ -2406,11 +2460,12 @@ export default function Dialer() {
 
       // The device proved who this is; the server answered with a session
       // token, so no password is involved on this path at all.
-      const { token, sessionToken, sessionTtlMs, phoneNumber, label, avatarUrl: fetchedAvatarUrl, about: fetchedAbout, status: fetchedStatus, vapidPublicKey } =
+      const { token, sessionToken, sessionTtlMs, phoneNumber, lines: fetchedLines, label, avatarUrl: fetchedAvatarUrl, about: fetchedAbout, status: fetchedStatus, vapidPublicKey } =
         await requestToken({ token: verifyData.sessionToken });
       vapidKeyRef.current = vapidPublicKey ?? "";
       saveSession(verifyData.username, sessionToken, sessionTtlMs ?? verifyData.sessionTtlMs);
       setCallerId(phoneNumber);
+        setLines(fetchedLines);
       setSignedInUsername(verifyData.username);
       setSignedInLabel(label);
       setAvatarUrl(fetchedAvatarUrl);
@@ -2622,7 +2677,7 @@ export default function Dialer() {
     setUnlocking(true);
     try {
       const typed = usernameInput.trim();
-      const { token, sessionToken, sessionTtlMs, username: canonical, phoneNumber, label, avatarUrl: fetchedAvatarUrl, about: fetchedAbout, status: fetchedStatus, vapidPublicKey } =
+      const { token, sessionToken, sessionTtlMs, username: canonical, phoneNumber, lines: fetchedLines, label, avatarUrl: fetchedAvatarUrl, about: fetchedAbout, status: fetchedStatus, vapidPublicKey } =
         await requestToken({ username: typed, password: passwordInput });
       // Use the account's own spelling, not what was typed: sign-in ignores
       // case, but this device's settings and app lock are keyed by name.
@@ -2632,6 +2687,7 @@ export default function Dialer() {
       // The password was needed for exactly this one request.
       setPasswordInput("");
       setCallerId(phoneNumber);
+        setLines(fetchedLines);
       setSignedInUsername(username);
       setSignedInLabel(label);
       setAvatarUrl(fetchedAvatarUrl);
@@ -2859,6 +2915,7 @@ export default function Dialer() {
     setUsernameInput("");
     setPasswordInput("");
     setCallerId("");
+    setLines([]);
     setSignedInUsername("");
     setSignedInLabel("");
     setAvatarUrl(undefined);
@@ -2907,14 +2964,18 @@ export default function Dialer() {
 
   // Shared by the phone number form and by clicking "Call" on a phone book
   // entry, so both paths get the same validation and state transitions.
-  async function dialNumber(rawNumber: string, opts: { asTyped?: boolean } = {}) {
+  async function dialNumber(rawNumber: string, opts: { asTyped?: boolean; line?: string } = {}) {
+    // A call-back from the Calls tab goes out on the number that call was
+    // on; everything else uses "Calling from". Only one of this login's own
+    // numbers is taken (and the server checks again).
+    const fromLine = opts.line && lines.includes(opts.line) ? opts.line : callerId;
     playTap();
     setCallError(null);
     setPhoneError(null);
     setDialSuggestion(null);
     setDialOverlayOpen(true);
 
-    const normalized = normalizeForLine(rawNumber, callerId);
+    const normalized = normalizeForLine(rawNumber, fromLine);
     if (!isValidE164(normalized)) {
       setPhoneError("Enter the number with its country code, e.g. +12065551234");
       return;
@@ -2922,10 +2983,10 @@ export default function Dialer() {
 
     // Looks like a US number with the 1 left off. Ask rather than dial
     // abroad - see likelyMissingCountryCode.
-    const suggested = opts.asTyped ? null : likelyMissingCountryCode(normalized, callerId);
+    const suggested = opts.asTyped ? null : likelyMissingCountryCode(normalized, fromLine);
     if (suggested) {
       setPhoneNumber(normalized);
-      setDialSuggestion({ typed: normalized, suggested });
+      setDialSuggestion({ typed: normalized, suggested, line: fromLine });
       return;
     }
 
@@ -2952,7 +3013,10 @@ export default function Dialer() {
     try {
       setCallIsIncoming(false);
       setCallStatus("connecting");
-      const call = await deviceRef.current.connect({ params: { To: normalized } });
+      setCallLine(fromLine && fromLine !== callerId ? fromLine : null);
+      // `Line` is the number to call from; the server checks it is really
+      // one of this login's before using it as the caller ID.
+      const call = await deviceRef.current.connect({ params: { To: normalized, ...(fromLine ? { Line: fromLine } : {}) } });
       callRef.current = call;
       attachCallHandlers(call);
     } catch (err) {
@@ -3011,6 +3075,24 @@ export default function Dialer() {
     callRef.current = call;
     attachCallHandlers(call);
     call.accept();
+  }
+
+  // The number the call on screen is on - the one it came in on, or the one
+  // it went out from - which can differ from "Calling from" when it came in
+  // on another of this login's numbers, or was a call-back from the Calls
+  // tab. Hold, Add Call and Merge send it, so a third person added to the
+  // call sees the same number the first one did.
+  function activeLineParam(): { line?: string } {
+    const line = callLine || callerId;
+    return line ? { line } : {};
+  }
+
+  function handleSwitchLine(line: string) {
+    // Never mid-call or while ringing: the reload would drop the call.
+    if (line === callerId || !lines.includes(line) || callRef.current || incomingRef.current) return;
+    playTap();
+    saveLine(line);
+    window.location.reload();
   }
 
   function handleDeclineIncoming() {
@@ -3608,7 +3690,7 @@ export default function Dialer() {
           const missed = MISSED_STATUSES.has(entry.status);
           return (
             <div key={entry.sid} className={`${LIST_ROW_CLASS} ${ROW_ENTRANCE_CLASS}`} style={staggerStyle(i)}>
-              <button type="button" onClick={() => dialNumber(entry.with)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+              <button type="button" onClick={() => dialNumber(entry.with, { line: entry.line })} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                 <Avatar label={name ?? entry.with} size="lg" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[0.9375rem] font-semibold text-slate-800 dark:text-slate-100">{name ?? entry.with}</p>
@@ -3620,6 +3702,14 @@ export default function Dialer() {
                     )}
                     {callStatusLabel(entry)}
                   </p>
+                  {/* With several numbers on one login the list covers all of
+                      them, so each row says which one - and calling back
+                      from it uses that same number. */}
+                  {lines.length > 1 && entry.line && (
+                    <p className={`truncate text-[0.6875rem] tabular-nums ${entry.line === callerId ? "text-slate-400 dark:text-slate-500" : "font-medium text-[#C0272D] dark:text-[#ff6b72]"}`}>
+                      on {formatLine(entry.line)}
+                    </p>
+                  )}
                 </div>
               </button>
               <div className="flex shrink-0 flex-col items-end gap-1.5">
@@ -4924,7 +5014,34 @@ export default function Dialer() {
             the person on the other end - leaving this here is what made an
             outgoing call read as though it were about us rather than about
             them. The line is still named, quietly, under their number. */}
-        {ready && (
+        {ready && lines.length > 1 && (
+          // A login with several numbers picks which one to use here. The
+          // page reloads onto the new number so calls, texts, history and
+          // badges all start clean for it rather than mixing two lines.
+          <label
+            className={`${closable ? "mt-1.5" : ""} relative inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/60 bg-white/50 py-1 pl-2.5 pr-2 text-xs font-medium text-slate-500 backdrop-blur-sm focus-within:ring-2 focus-within:ring-[#C0272D]/40 dark:border-white/10 dark:bg-white/5 dark:text-slate-400`}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-[#C0272D]" />
+            Calling from
+            <span className="font-semibold tabular-nums text-slate-700 dark:text-slate-200">{formatLine(callerId) || "…"}</span>
+            <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" className="h-3.5 w-3.5">
+              <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
+            </svg>
+            <select
+              aria-label="Calling from"
+              value={callerId}
+              onChange={(e) => handleSwitchLine(e.target.value)}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            >
+              {lines.map((l) => (
+                <option key={l} value={l}>
+                  {formatLine(l)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {ready && lines.length <= 1 && (
           <p
             className={`${closable ? "mt-1.5" : ""} inline-flex items-center gap-1.5 rounded-full border border-white/60 bg-white/50 px-2.5 py-1 text-xs font-medium text-slate-500 backdrop-blur-sm dark:border-white/10 dark:bg-white/5 dark:text-slate-400`}
           >
@@ -5021,14 +5138,14 @@ export default function Dialer() {
                 <div className="mt-2 flex gap-2">
                   <button
                     type="button"
-                    onClick={() => void dialNumber(dialSuggestion.suggested)}
+                    onClick={() => void dialNumber(dialSuggestion.suggested, { line: dialSuggestion.line })}
                     className="rounded-full bg-gradient-to-b from-[#e0555c] to-[#C0272D] px-3.5 py-1.5 text-xs font-semibold text-white active:scale-95"
                   >
                     Call {dialSuggestion.suggested}
                   </button>
                   <button
                     type="button"
-                    onClick={() => void dialNumber(dialSuggestion.typed, { asTyped: true })}
+                    onClick={() => void dialNumber(dialSuggestion.typed, { asTyped: true, line: dialSuggestion.line })}
                     className="rounded-full px-3 py-1.5 text-xs font-medium text-amber-900 underline-offset-2 hover:underline dark:text-amber-200"
                   >
                     Call as typed
@@ -5080,7 +5197,7 @@ export default function Dialer() {
               {overlayName && (
                 <p className="mt-0.5 text-sm tabular-nums text-slate-500 dark:text-slate-400">{phoneNumber}</p>
               )}
-              <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">on {callerId || "your line"}</p>
+              <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">on {callLine || callerId || "your line"}</p>
               <p className="mt-1.5 flex items-center gap-1.5 text-sm font-medium text-slate-500 dark:text-slate-400">
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
@@ -5559,7 +5676,9 @@ export default function Dialer() {
               {incomingName && (
                 <p className="mt-0.5 text-sm tabular-nums text-slate-500 dark:text-slate-400">{incomingFrom}</p>
               )}
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">on {callerId || "your line"}</p>
+              <p className={`mt-1 text-xs ${callLine && callLine !== callerId ? "font-semibold text-[#C0272D]" : "text-slate-500 dark:text-slate-400"}`}>
+                on {callLine || callerId || "your line"}
+              </p>
             </div>
 
             <div className="mt-8 grid grid-cols-2 items-center gap-6">
