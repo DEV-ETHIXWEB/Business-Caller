@@ -134,6 +134,7 @@ export async function POST(req: Request) {
         title: `${who} is calling`,
         body: name ? `${caller} · on ${user.phoneNumber}` : `on your line ${user.phoneNumber}`,
         number: isValidE164(caller) ? caller : "",
+        line: user.phoneNumber,
       });
     } catch (err) {
       console.warn("[api/voice/incoming] Could not send the call notification:", err);

@@ -105,6 +105,7 @@ export async function POST(req: Request) {
         // the reply has to go out from that same number.
         body: user.lines.length > 1 ? `${preview(text, mediaCount)} · on ${user.phoneNumber}` : preview(text, mediaCount),
         number: isValidE164(from) ? from : "",
+        line: user.phoneNumber,
       });
     } catch (err) {
       console.warn("[api/sms/incoming] Could not send the message notification:", err);

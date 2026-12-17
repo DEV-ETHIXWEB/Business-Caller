@@ -1851,6 +1851,11 @@ export default function Dialer() {
     // so every setState call below - including the early-exit case - never
     // runs synchronously within this effect's own call stack.
     const timer = setTimeout(async () => {
+      // Opened from a notification about a text on another of this login's
+      // numbers: start on that number. The server ignores it unless it really
+      // is one of theirs.
+      const urlLine = new URLSearchParams(window.location.search).get("line");
+      if (urlLine) saveLine(urlLine);
       const stored = loadStoredSession();
       if (!stored) {
         if (!cancelled) setCheckingSession(false);
@@ -2823,8 +2828,24 @@ export default function Dialer() {
   useEffect(() => {
     if (!unlocked || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
     const onMessage = (event: MessageEvent) => {
-      const data = event.data as { type?: string; number?: string; kind?: string } | null;
+      const data = event.data as { type?: string; number?: string; line?: string; kind?: string } | null;
       if (!data || data.type !== "notification-click" || !data.number) return;
+      // A text that came in on another of this login's numbers: switch to
+      // that number and open the chat there, so the reply goes out from the
+      // number they texted. Not mid-call - the reload would drop the call.
+      if (
+        data.kind === "message" &&
+        data.line &&
+        data.line !== callerId &&
+        lines.includes(data.line) &&
+        !callRef.current &&
+        !incomingRef.current
+      ) {
+        saveLine(data.line);
+        window.history.replaceState(null, "", `${window.location.pathname}?from=${encodeURIComponent(data.number)}`);
+        window.location.reload();
+        return;
+      }
       if (data.kind === "message") {
         setMessageTo(data.number);
         setActiveThread(data.number);
@@ -2835,7 +2856,7 @@ export default function Dialer() {
     };
     navigator.serviceWorker.addEventListener("message", onMessage);
     return () => navigator.serviceWorker.removeEventListener("message", onMessage);
-  }, [unlocked]);
+  }, [unlocked, callerId, lines]);
 
   // Opened from a notification in a tab that wasn't running yet: the
   // service worker put the number in the URL instead.

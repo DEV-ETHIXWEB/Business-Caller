@@ -34,7 +34,7 @@ self.addEventListener("push", (event) => {
       badge: "/icon-192.png",
       // A call replaces the previous call notification rather than stacking;
       // texts are tagged per conversation for the same reason.
-      tag: isCall ? "incoming-call" : `chat-${data.number || "unknown"}`,
+      tag: isCall ? "incoming-call" : `chat-${data.line || ""}-${data.number || "unknown"}`,
       renotify: true,
       // A ringing call should interrupt. A text should not take over the
       // screen while someone is mid-sentence on a call.
@@ -42,7 +42,7 @@ self.addEventListener("push", (event) => {
       vibrate: isCall ? [400, 200, 400, 200, 400] : [120],
       silent: false,
       timestamp: Date.now(),
-      data: { number: data.number || "", kind: data.kind || "message" },
+      data: { number: data.number || "", kind: data.kind || "message", line: data.line || "" },
     }),
   );
 });
@@ -51,10 +51,14 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
   const number = (event.notification.data && event.notification.data.number) || "";
+  // Which of the person's numbers it came in on - the app switches to it.
+  const line = (event.notification.data && event.notification.data.line) || "";
   // The app reads this on load and opens straight into that conversation
   // (or the dialer, for a call), so tapping the notification lands where
   // the person expected rather than on the Calls tab.
-  const target = number ? `/?from=${encodeURIComponent(number)}` : "/";
+  const target = number
+    ? `/?from=${encodeURIComponent(number)}${line ? `&line=${encodeURIComponent(line)}` : ""}`
+    : "/";
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
@@ -62,7 +66,7 @@ self.addEventListener("notificationclick", (event) => {
       // an open dialer may already be showing the call.
       for (const client of clients) {
         if ("focus" in client) {
-          client.postMessage({ type: "notification-click", number, kind: event.notification.data?.kind });
+          client.postMessage({ type: "notification-click", number, line, kind: event.notification.data?.kind });
           return client.focus();
         }
       }

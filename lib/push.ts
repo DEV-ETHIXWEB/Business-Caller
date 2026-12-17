@@ -20,6 +20,12 @@ export interface PushPayload {
   body: string;
   /** The number involved, so tapping the notification opens that chat. */
   number: string;
+  /**
+   * Which of the person's own numbers it arrived on. A login with several
+   * numbers switches to this one when the notification is tapped, so the
+   * chat opens on the line the reply has to go out from.
+   */
+  line?: string;
 }
 
 let configured = false;
