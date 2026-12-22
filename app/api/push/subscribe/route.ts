@@ -12,6 +12,17 @@ const REQUIRED_ENV_VARS = ["TWILIO_ACCOUNT_SID", "TWILIO_API_KEY_SID", "TWILIO_A
 const MAX_ENDPOINT_LENGTH = 1024;
 const MAX_KEY_LENGTH = 256;
 
+// The push services real browsers hand out endpoints on: Chrome/Edge/Opera
+// (FCM), Firefox (Mozilla autopush), Safari (Apple) and legacy Edge (WNS).
+// Exact hosts, or any subdomain of the suffixes.
+const PUSH_HOSTS = ["fcm.googleapis.com", "android.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com"];
+const PUSH_HOST_SUFFIXES = [".push.services.mozilla.com", ".notify.windows.com", ".push.apple.com"];
+
+function isKnownPushHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return PUSH_HOSTS.includes(host) || PUSH_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
+}
+
 function cleanLabel(value: unknown): string {
   if (typeof value !== "string") return "This device";
   return value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "This device";
@@ -41,8 +52,9 @@ export async function POST(req: Request) {
   const authKey = typeof sub.keys?.auth === "string" ? sub.keys.auth : "";
 
   // The endpoint is a URL this server will later send requests to, so it is
-  // checked rather than trusted: https only, and bounded, so a crafted
-  // subscription can't point the server at something internal.
+  // checked rather than trusted: https only, a known push service, and
+  // bounded, so a crafted subscription can't point the server at something
+  // internal or at any other site.
   let parsed: URL;
   try {
     parsed = new URL(endpoint);
@@ -51,6 +63,10 @@ export async function POST(req: Request) {
   }
   if (
     parsed.protocol !== "https:" ||
+    parsed.port !== "" ||
+    parsed.username !== "" ||
+    parsed.password !== "" ||
+    !isKnownPushHost(parsed.hostname) ||
     endpoint.length > MAX_ENDPOINT_LENGTH ||
     !p256dh ||
     !authKey ||

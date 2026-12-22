@@ -2446,6 +2446,7 @@ export default function Dialer() {
       });
       const optsData = (await optsRes.json().catch(() => ({}))) as {
         options?: Parameters<typeof startAuthentication>[0]["optionsJSON"];
+        challengeToken?: string;
       };
       if (!optsRes.ok || !optsData.options) throw new Error("Could not start Face ID / Touch ID.");
 
@@ -2454,7 +2455,7 @@ export default function Dialer() {
       const verifyRes = await fetch("/api/webauthn/login-verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, response: assertion, expectedChallenge: optsData.options.challenge }),
+        body: JSON.stringify({ username, response: assertion, expectedChallenge: optsData.options.challenge, challengeToken: optsData.challengeToken }),
       });
       const verifyData = (await verifyRes.json().catch(() => ({}))) as {
         username?: string;
@@ -2510,6 +2511,7 @@ export default function Dialer() {
       });
       const optsData = (await optsRes.json().catch(() => ({}))) as {
         options?: Parameters<typeof startRegistration>[0]["optionsJSON"];
+        challengeToken?: string;
         error?: string;
       };
       if (!optsRes.ok || !optsData.options) throw new Error(optsData.error || "Could not start setup.");
@@ -2523,6 +2525,7 @@ export default function Dialer() {
           ...saved,
           response: attestation,
           expectedChallenge: optsData.options.challenge,
+          challengeToken: optsData.challengeToken,
           deviceLabel: guessDeviceLabel(),
         }),
       });

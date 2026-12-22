@@ -5,6 +5,7 @@ import { issueSessionFor } from "@/lib/auth";
 import { verifyAuthenticationResponse, type AuthenticationResponseJSON } from "@simplewebauthn/server";
 import { getClientIp, rateLimit } from "@/lib/rateLimit";
 import { getRpID, getExpectedOrigin } from "@/lib/webauthn";
+import { verifyChallengeToken } from "@/lib/webauthnChallenge";
 import { getWebAuthnClient, readCredentials, writeCredentials } from "@/lib/webauthnStore";
 import { findUserByUsername } from "@/lib/users";
 
@@ -66,6 +67,12 @@ export async function POST(req: Request) {
   const user = username ? findUserByUsername(username) : undefined;
   if (!user || !response || !response.id || !expectedChallenge) {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
+
+  // Only a challenge this server issued for this username in the last few
+  // minutes (see lib/webauthnChallenge.ts), never one the caller made up.
+  if (!verifyChallengeToken(fields.challengeToken, "login", username, expectedChallenge)) {
+    return NextResponse.json({ error: "Could not verify. Use the password instead." }, { status: 401 });
   }
 
   const rpID = getRpID();

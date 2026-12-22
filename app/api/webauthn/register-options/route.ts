@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { generateRegistrationOptions } from "@simplewebauthn/server";
 import { requireUser } from "@/lib/auth";
 import { getRpID } from "@/lib/webauthn";
+import { issueChallengeToken } from "@/lib/webauthnChallenge";
 import { getWebAuthnClient, readCredentials } from "@/lib/webauthnStore";
 
 export const runtime = "nodejs";
@@ -15,8 +16,8 @@ const REQUIRED_ENV_VARS = [
   "PUBLIC_BASE_URL",
 ] as const;
 
-// Registering a new Face ID / Touch ID credential requires the real
-// username and password first - otherwise anyone who found the URL could
+// Registering a new Face ID / Touch ID credential requires a signed-in
+// session first - otherwise anyone who found the URL could
 // register their own face/fingerprint as a permanent backdoor into someone
 // else's line. This is the only gate; once registered, the credential
 // itself is what proves identity from then on.
@@ -55,5 +56,5 @@ export async function POST(req: Request) {
     },
   });
 
-  return NextResponse.json({ options });
+  return NextResponse.json({ options, challengeToken: issueChallengeToken("register", user.username, options.challenge) });
 }

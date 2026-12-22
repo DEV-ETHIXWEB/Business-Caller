@@ -83,7 +83,7 @@ export interface AuthedRequest {
 /**
  * The full gate every authenticated route runs before doing anything else:
  * required env vars present, caller under the rate limit, body parses as
- * JSON, and the username/password in it are valid. Centralized so this
+ * JSON, and the session token in it is valid. Centralized so this
  * sequence - and its exact error responses - can't drift between routes,
  * the way lib/auth.ts already aimed for with the old single-code version.
  */
@@ -128,25 +128,27 @@ export async function requireUser(
 
   const fields = (body ?? {}) as Record<string, unknown>;
 
-  // A session token is the normal way in: /api/token mints one at sign-in
-  // and the browser sends that instead of the password from then on, so
-  // the password crosses the wire once per session rather than on every
-  // poll. Username/password is still accepted so that /api/token itself
-  // has something to authenticate, and so a client holding an expired
-  // token can sign back in.
+  // Only a session token is accepted here. /api/token mints one at sign-in
+  // and the browser sends that instead of the password from then on.
+  // Username/password used to be accepted on every route too, which let
+  // anyone guess passwords through any of them without ever meeting the
+  // per-account lockout that only /api/token applies (lib/loginGuard.ts).
+  // /api/token does its own sign-in and does not come through here, so the
+  // password is now only ever checked behind that lockout.
   const token = typeof fields.token === "string" ? fields.token : "";
-  const user = token
-    ? userFromSessionToken(token)
-    : verifyUserCredentials(
-        typeof fields.username === "string" ? fields.username : "",
-        typeof fields.password === "string" ? fields.password : "",
-      );
+  if (!token) {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: "Please sign in again." }, { status: 401 }),
+    };
+  }
 
+  const user = userFromSessionToken(token);
   if (!user) {
     return {
       ok: false,
       response: NextResponse.json(
-        { error: token ? "Your session has expired. Please sign in again." : "Invalid username or password." },
+        { error: "Your session has expired. Please sign in again." },
         { status: 401 },
       ),
     };

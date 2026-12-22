@@ -18,7 +18,7 @@ import { createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
 // Set SESSION_SECRET (32+ random bytes) so that rotating Twilio API keys
 // doesn't sign everyone out.
 
-export type SecretPurpose = "media-link" | "session-token";
+export type SecretPurpose = "media-link" | "session-token" | "webauthn-challenge";
 
 function baseSecret(): string {
   return process.env.SESSION_SECRET || process.env.TWILIO_API_KEY_SECRET || "";

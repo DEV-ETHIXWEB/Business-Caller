@@ -3,6 +3,7 @@ import { verifyRegistrationResponse, type RegistrationResponseJSON } from "@simp
 import { requireUser } from "@/lib/auth";
 import { getRpID, getExpectedOrigin, toPublicCredentialInfo, type StoredCredential } from "@/lib/webauthn";
 import { getWebAuthnClient, readCredentials, writeCredentials } from "@/lib/webauthnStore";
+import { verifyChallengeToken } from "@/lib/webauthnChallenge";
 
 export const runtime = "nodejs";
 
@@ -36,6 +37,12 @@ export async function POST(req: Request) {
 
   if (!response || !expectedChallenge) {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
+
+  // Only a challenge this server issued for this user in the last few
+  // minutes (see lib/webauthnChallenge.ts), never one the caller made up.
+  if (!verifyChallengeToken(fields.challengeToken, "register", user.username, expectedChallenge)) {
+    return NextResponse.json({ error: "Setup took too long. Please try again." }, { status: 400 });
   }
 
   const rpID = getRpID();

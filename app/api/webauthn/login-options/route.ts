@@ -3,6 +3,7 @@ import { sign } from "@/lib/secrets";
 import { generateAuthenticationOptions } from "@simplewebauthn/server";
 import { getClientIp, rateLimit } from "@/lib/rateLimit";
 import { getRpID } from "@/lib/webauthn";
+import { issueChallengeToken } from "@/lib/webauthnChallenge";
 import { getWebAuthnClient, readCredentials } from "@/lib/webauthnStore";
 import { findUserByUsername } from "@/lib/users";
 
@@ -107,5 +108,6 @@ export async function POST(req: Request) {
     allowCredentials,
   });
 
-  return NextResponse.json({ options });
+  // Issued for unknown usernames too, so the reply has the same shape either way.
+  return NextResponse.json({ options, challengeToken: issueChallengeToken("login", username, options.challenge) });
 }
