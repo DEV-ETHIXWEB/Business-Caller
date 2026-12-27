@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Avatar } from "../Avatar";
+import { ProgressiveRows } from "../ProgressiveRows";
 import { ArchiveIcon, BanIcon, BellIcon, BellOffIcon, CameraIcon, CheckSquareIcon, DotsIcon, MailIcon, MicIcon, PaperclipIcon, PinIcon, PlusIcon, StarIcon, TagIcon, TrashIcon } from "../icons";
 import { FOREVER, type ChatPrefsApi } from "@/lib/chatPrefs";
 import type { ConversationSummary } from "@/lib/messageThread";
@@ -279,7 +280,8 @@ export function ConversationList({
                           : "No conversations match."}
           </p>
         )}
-        {visible.map((c) => {
+        <ProgressiveRows key={`${filter}|${q}`} items={visible} rowKey={(c) => c.number}>
+        {(c) => {
           const name = nameFor(c.number);
           const unread = prefs.isUnread(c);
           const pinned = prefs.isPinned(c.number);
@@ -378,7 +380,8 @@ export function ConversationList({
               </div>
             </div>
           );
-        })}
+        }}
+        </ProgressiveRows>
       </div>
 
       {/* Portalled to the page root: the glass panel around the list blurs its

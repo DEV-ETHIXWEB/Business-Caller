@@ -1,6 +1,8 @@
 "use client";
 
 import { Avatar } from "../Avatar";
+import { LoadFailed } from "../LoadFailed";
+import { ProgressiveRows } from "../ProgressiveRows";
 import { DoubleCheckIcon, MapPinIcon, MessageIcon, PhoneIcon } from "../icons";
 import { isUnreadLead, mapLink, unreadUrgentCount, type Lead, type LeadPriority } from "@/lib/leads";
 
@@ -36,6 +38,9 @@ const ACTION_CLASS =
 export interface LeadsViewProps {
   leads: Lead[];
   loading: boolean;
+  /** The last fetch did not succeed. */
+  failed: boolean;
+  onRetry: () => void;
   search: string;
   onSearchChange: (value: string) => void;
   onCall: (number: string) => void;
@@ -53,6 +58,8 @@ export interface LeadsViewProps {
 export function LeadsView({
   leads,
   loading,
+  failed,
+  onRetry,
   search,
   onSearchChange,
   onCall,
@@ -115,7 +122,8 @@ export function LeadsView({
       </div>
 
       <div className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pb-24 lg:pb-4">
-        {!loading && visible.length === 0 && (
+        {!loading && failed && leads.length === 0 && <LoadFailed what="leads" onRetry={onRetry} />}
+        {!loading && !(failed && leads.length === 0) && visible.length === 0 && (
           <p className="p-4 text-center text-sm leading-relaxed text-slate-400 dark:text-slate-500">
             {leads.length === 0
               ? "No leads yet. When the answering service takes a call, the summary it texts over shows up here as a job you can call, map and claim."
@@ -123,14 +131,15 @@ export function LeadsView({
           </p>
         )}
 
-        {visible.map((lead) => {
+        <ProgressiveRows key={q} items={visible} rowKey={(lead) => lead.sid}>
+        {(lead) => {
           const style = PRIORITY_STYLES[lead.priority];
           const claimed = claimedSids.includes(lead.sid);
           const unread = isUnreadLead(lead, readUpTo, claimedSids);
           return (
             <div
               key={lead.sid}
-              className={`rounded-2xl border bg-white/70 p-3.5 backdrop-blur-sm transition-all dark:bg-white/[0.04] ${
+              className={`rounded-2xl border bg-white/70 p-3.5 transition-[opacity,border-color] dark:bg-white/[0.04] ${
                 claimed
                   ? "border-white/50 opacity-60 dark:border-white/5"
                   : lead.priority === "urgent"
@@ -223,7 +232,8 @@ export function LeadsView({
               </div>
             </div>
           );
-        })}
+        }}
+        </ProgressiveRows>
       </div>
     </div>
   );

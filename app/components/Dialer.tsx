@@ -29,6 +29,9 @@ import { MessageBubble } from "./chat/MessageBubble";
 import { ConfirmSheet } from "./chat/ConfirmSheet";
 import { ContactDetail } from "./screens/ContactDetail";
 import { LeadsView } from "./screens/LeadsView";
+import { LoadFailed } from "./LoadFailed";
+import { TabBoundary } from "./TabBoundary";
+import { ProgressiveRows, ROWS_PER_STEP } from "./ProgressiveRows";
 import { StarredView } from "./chat/StarredView";
 import { ChatInfo } from "./chat/ChatInfo";
 import { MessageInfoDialog, type MessageInfo } from "./chat/MessageInfoDialog";
@@ -331,8 +334,10 @@ const HANGUP_CIRCLE_CLASS =
 const HEADER_PILL_CLASS =
   "flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-b from-[#e0555c] to-[#C0272D] pl-3 pr-3.5 text-xs font-semibold text-white shadow-[0_8px_18px_-8px_rgba(192,39,45,0.7)] transition-all active:scale-95";
 
+// No backdrop-blur: there are up to three of these on every row, and each
+// blurred element costs a phone its own graphics layer.
 const MINI_ICON_BUTTON_CLASS =
-  "relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/60 before:absolute before:-inset-[5px] before:content-[''] lg:h-7 lg:w-7 bg-white/50 text-slate-500 shadow-[inset_0_1px_0_rgba(255,255,255,0.5)] backdrop-blur-sm transition-all hover:bg-white/80 active:scale-90 dark:border-white/10 dark:bg-white/5 dark:text-slate-400 dark:hover:bg-white/10";
+  "relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/60 before:absolute before:-inset-[5px] before:content-[''] lg:h-7 lg:w-7 bg-white/50 text-slate-500 shadow-[inset_0_1px_0_rgba(255,255,255,0.5)] transition-all hover:bg-white/80 active:scale-90 dark:border-white/10 dark:bg-white/5 dark:text-slate-400 dark:hover:bg-white/10";
 
 const ERROR_BANNER_CLASS =
   "rounded-2xl border border-red-200/60 bg-red-50/80 px-3 py-2 text-sm text-red-700 backdrop-blur-sm dark:border-red-900/40 dark:bg-red-950/40 dark:text-red-300";
@@ -381,6 +386,9 @@ const ROW_ENTRANCE_CLASS = "animate-[slide-fade-in_0.3s_ease-out_backwards]";
 
 // Capped so a long list doesn't make the last rows wait ages to appear.
 function staggerStyle(index: number): React.CSSProperties {
+  // Rows added while scrolling are simply there - fading them in would show
+  // as gaps under a fast scroll.
+  if (index >= ROWS_PER_STEP) return { animation: "none" };
   return { animationDelay: `${Math.min(index, 8) * 30}ms` };
 }
 
@@ -857,6 +865,7 @@ export default function Dialer() {
   // arrive as ordinary texts; /api/leads finds and parses them.
   const [leads, setLeads] = useState<Lead[]>([]);
   const [leadsLoading, setLeadsLoading] = useState(false);
+  const [leadsFailed, setLeadsFailed] = useState(false);
   const [leadsSearch, setLeadsSearch] = useState("");
   // Claiming texts a word back to the answering service, so a second claim
   // is a second text and a job that looks taken twice. Kept in
@@ -870,6 +879,7 @@ export default function Dialer() {
   // never cost anyone a job. Per username in localStorage, like claims.
   const [leadsReadUpTo, setLeadsReadUpTo] = useState(0);
   const [callLog, setCallLog] = useState<CallLogEntry[]>([]);
+  const [callLogFailed, setCallLogFailed] = useState(false);
   const [callLogLoading, setCallLogLoading] = useState(false);
   // True when Twilio had more history than one fetch covers, so the list
   // below is the recent part rather than everything. Said out loud instead
@@ -2193,7 +2203,9 @@ export default function Dialer() {
       });
       const data = (await res.json().catch(() => ({}))) as { leads?: Lead[] };
       if (res.ok && data.leads) setLeads(data.leads);
+      setLeadsFailed(!(res.ok && data.leads));
     } catch {
+      setLeadsFailed(true);
       // Silent - the list refreshes next time the tab is opened.
     } finally {
       setLeadsLoading(false);
@@ -2251,7 +2263,9 @@ export default function Dialer() {
         setCallLog(data.calls);
         setCallLogTruncated(!!data.truncated);
       }
+      setCallLogFailed(!(res.ok && data.calls));
     } catch {
+      setCallLogFailed(true);
       // Silent - the list simply refreshes next time the tab is shown.
     } finally {
       setCallLogLoading(false);
@@ -3665,6 +3679,8 @@ export default function Dialer() {
     <LeadsView
       leads={leads}
       loading={leadsLoading}
+      failed={leadsFailed}
+      onRetry={() => void fetchLeads()}
       search={leadsSearch}
       onSearchChange={setLeadsSearch}
       onCall={(number) => void dialNumber(number)}
@@ -3703,13 +3719,17 @@ export default function Dialer() {
         />
       </div>
       <div className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pb-24 lg:pb-4">
-        {!callLogLoading && filteredCalls.length === 0 && (
+        {!callLogLoading && callLogFailed && callLog.length === 0 && (
+          <LoadFailed what="calls" onRetry={() => void fetchCallLog()} />
+        )}
+        {!callLogLoading && !(callLogFailed && callLog.length === 0) && filteredCalls.length === 0 && (
           <p className="p-4 text-center text-sm text-slate-400 dark:text-slate-500">
             {callLog.length === 0 ? "No calls yet. Tap the button below to make one." : "No calls match your search."}
           </p>
         )}
         {callLogTruncated && !callsSearch.trim() && <TruncationNotice what="calls" />}
-        {filteredCalls.map((entry, i) => {
+        <ProgressiveRows key={callsSearch} items={filteredCalls} rowKey={(entry) => entry.sid}>
+        {(entry, i) => {
           const name = nameForNumber(contacts, entry.with);
           const missed = MISSED_STATUSES.has(entry.status);
           return (
@@ -3779,7 +3799,8 @@ export default function Dialer() {
               </div>
             </div>
           );
-        })}
+        }}
+        </ProgressiveRows>
       </div>
     </div>
   );
@@ -4837,7 +4858,8 @@ export default function Dialer() {
             {contacts.length === 0 ? "No saved contacts yet." : "No contacts match your search."}
           </p>
         )}
-        {filteredContacts.map((c, i) => (
+        <ProgressiveRows key={contactsSearch} items={filteredContacts} rowKey={(c) => c.id}>
+        {(c, i) => (
           <div key={c.id} className={`${LIST_ROW_CLASS} ${ROW_ENTRANCE_CLASS}`} style={staggerStyle(i)}>
             <button
               type="button"
@@ -4891,7 +4913,8 @@ export default function Dialer() {
               </button>
             </div>
           </div>
-        ))}
+        )}
+        </ProgressiveRows>
       </div>
     </div>
   );
@@ -5555,10 +5578,12 @@ export default function Dialer() {
         <div className="min-h-0 flex-1 overflow-hidden px-4 pb-4 lg:px-8 lg:py-6">
           <div className={MAIN_PANEL_CLASS}>
             <div key={activeTab} className="flex h-full min-h-0 flex-1 flex-col animate-[slide-fade-in_0.25s_ease-out]">
-              {activeTab === "calls" && callsTabBody}
-              {activeTab === "leads" && leadsTabBody}
-              {activeTab === "texts" && textsTabBody}
-              {activeTab === "contacts" && contactsTabBody}
+              <TabBoundary>
+                {activeTab === "calls" && callsTabBody}
+                {activeTab === "leads" && leadsTabBody}
+                {activeTab === "texts" && textsTabBody}
+                {activeTab === "contacts" && contactsTabBody}
+              </TabBoundary>
             </div>
           </div>
         </div>

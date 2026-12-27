@@ -67,6 +67,10 @@ export async function POST(req: Request) {
         // one call twice. Only our own side of a call belongs in our
         // history - the colleague's copy is a row in *their* history.
         if (c.direction === "inbound") continue;
+        // The leg that rings the dialer itself, when the caller was another
+        // of our own numbers. It isn't a call to anyone, and showed up as a
+        // contact named "client:dialer-...".
+        if (c.to.startsWith("client:")) continue;
         if (bySid.has(c.sid)) continue;
         bySid.set(c.sid, {
           sid: c.sid,
