@@ -88,8 +88,8 @@ export function VoicePlayer({ media, out }: { media: ThreadMedia; out: boolean }
           void toggle();
         }}
         aria-label={playing ? "Pause voice message" : "Play voice message"}
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform active:scale-90 ${
-          out ? "bg-white/25 text-white" : "bg-gradient-to-b from-[#e0555c] to-[#C0272D] text-white shadow-[0_4px_10px_-4px_rgba(192,39,45,0.7)]"
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform active:opacity-70 ${
+          out ? "bg-white/25 text-white" : "bg-brand text-white"
         }`}
       >
         {playing ? <PauseIcon className="h-4 w-4" /> : <PlayIcon className="h-4 w-4" />}
@@ -119,14 +119,14 @@ export function VoicePlayer({ media, out }: { media: ThreadMedia; out: boolean }
               <span
                 key={i}
                 className={`w-[3px] shrink-0 rounded-full transition-colors ${
-                  played ? (out ? "bg-white" : "bg-[#C0272D]") : out ? "bg-white/40" : "bg-slate-300 dark:bg-white/25"
+                  played ? (out ? "bg-white" : "bg-brand") : out ? "bg-white/40" : "bg-ink-3/40"
                 }`}
                 style={{ height: `${Math.max(14, Math.round(v * 100))}%` }}
               />
             );
           })}
         </div>
-        <div className={`flex items-center justify-between text-[0.6875rem] leading-none ${out ? "text-white/80" : "text-slate-500 dark:text-slate-400"}`}>
+        <div className={`flex items-center justify-between text-[0.6875rem] leading-none ${out ? "text-white/80" : "text-ink-3"}`}>
           <span className="tabular-nums">{failed ? "Cannot play" : formatClock(shown)}</span>
           {(playing || rateIndex > 0) && (
             <button
@@ -136,7 +136,7 @@ export function VoicePlayer({ media, out }: { media: ThreadMedia; out: boolean }
                 cycleRate();
               }}
               aria-label={`Playback speed ${RATES[rateIndex]}x`}
-              className={`rounded-full px-1.5 py-0.5 font-semibold ${out ? "bg-white/20 text-white" : "bg-slate-900/8 text-slate-600 dark:bg-white/10 dark:text-slate-200"}`}
+              className={`rounded-lg px-1.5 py-0.5 font-semibold ${out ? "bg-white/20 text-white" : "bg-ink/[0.06] text-ink-2"}`}
             >
               {RATES[rateIndex]}x
             </button>

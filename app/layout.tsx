@@ -1,11 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Archivo, Geist_Mono } from "next/font/google";
+import { SURFACE_COLOR } from "@/lib/theme";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// The width axis is the point: titles are set wide to sit with the extended
+// lettering of the Ethixweb wordmark, everything else at normal width.
+const archivo = Archivo({
+  variable: "--font-archivo",
   subsets: ["latin"],
+  axes: ["wdth"],
 });
 
 const geistMono = Geist_Mono({
@@ -21,12 +25,19 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "Business Caller",
-    statusBarStyle: "black-translucent",
+    // Not "black-translucent": that draws the clock and battery in white
+    // whatever is behind them, which on a light screen hides them.
+    statusBarStyle: "default",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0c0d10",
+  // The browser bars take the colour of the app's own surface. Settings >
+  // Theme overrides these (applySettings in lib/settings.ts).
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: SURFACE_COLOR.light },
+    { media: "(prefers-color-scheme: dark)", color: SURFACE_COLOR.dark },
+  ],
   width: "device-width",
   initialScale: 1,
   // Deliberately no `maximumScale`. Pinning it to 1 blocks pinch-zoom
@@ -57,7 +68,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${archivo.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>

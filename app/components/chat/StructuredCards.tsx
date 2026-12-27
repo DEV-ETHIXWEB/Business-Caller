@@ -1,5 +1,6 @@
 "use client";
 
+import { prettyPhone } from "@/lib/phone";
 import { tallyEvent, tallyPoll, type ContactCard, type EventData, type LocationData, type PollData, type Vote } from "@/lib/richText";
 import { CalendarIcon, MapPinIcon, MessageIcon, PlusIcon, PollIcon, UserCardIcon } from "../icons";
 import { Avatar } from "../Avatar";
@@ -8,13 +9,13 @@ import { Avatar } from "../Avatar";
 // wire, so the other person reads them fine as plain SMS.
 
 const shell = (out: boolean) =>
-  `min-w-[13.5rem] max-w-[min(18rem,68vw)] rounded-xl p-2.5 ${out ? "bg-white/15" : "bg-slate-900/[0.04] dark:bg-white/[0.06]"}`;
+  `min-w-[13.5rem] max-w-[min(18rem,68vw)] rounded-xl p-2.5 ${out ? "bg-white/15" : "bg-ink/[0.06]"}`;
 
 export function PollCard({ poll, votes, out, onVote }: { poll: PollData; votes: Vote[]; out: boolean; onVote?: (option: number) => void }) {
   const { counts, total } = tallyPoll(poll, votes);
   return (
     <div className={shell(out)} data-testid="poll-card">
-      <p className="flex items-center gap-1.5 text-[0.6875rem] font-semibold uppercase tracking-wide opacity-80">
+      <p className="flex items-center gap-1.5 text-xs font-semibold opacity-80">
         <PollIcon className="h-3.5 w-3.5" /> Poll
       </p>
       <p className="mt-1 font-semibold [overflow-wrap:anywhere]">{poll.question}</p>
@@ -30,10 +31,10 @@ export function PollCard({ poll, votes, out, onVote }: { poll: PollData; votes: 
                 e.stopPropagation();
                 onVote?.(i + 1);
               }}
-              className="relative block w-full overflow-hidden rounded-lg border border-current/25 px-2.5 py-1.5 text-left text-[0.8125rem] transition-transform enabled:active:scale-[0.99]"
+              className="relative block w-full overflow-hidden rounded-lg border border-current/25 px-2.5 py-1.5 text-left text-[0.8125rem] transition-transform active:opacity-70"
               aria-label={`${option}: ${counts[i]} vote${counts[i] === 1 ? "" : "s"}`}
             >
-              <span className={`absolute inset-y-0 left-0 ${out ? "bg-white/30" : "bg-[#C0272D]/20"}`} style={{ width: `${pct}%` }} aria-hidden />
+              <span className={`absolute inset-y-0 left-0 ${out ? "bg-white/30" : "bg-brand-soft"}`} style={{ width: `${pct}%` }} aria-hidden />
               <span className="relative flex items-center justify-between gap-2">
                 <span className="min-w-0 truncate">
                   {i + 1}. {option}
@@ -53,7 +54,7 @@ export function EventCard({ event, votes, out, onRsvp }: { event: EventData; vot
   const { counts } = tallyEvent(votes);
   return (
     <div className={shell(out)} data-testid="event-card">
-      <p className="flex items-center gap-1.5 text-[0.6875rem] font-semibold uppercase tracking-wide opacity-80">
+      <p className="flex items-center gap-1.5 text-xs font-semibold opacity-80">
         <CalendarIcon className="h-3.5 w-3.5" /> Event
       </p>
       <p className="mt-1 font-semibold [overflow-wrap:anywhere]">{event.title}</p>
@@ -74,7 +75,7 @@ export function EventCard({ event, votes, out, onRsvp }: { event: EventData; vot
               e.stopPropagation();
               onRsvp?.(a);
             }}
-            className="flex-1 rounded-lg border border-current/25 px-2 py-1 text-[0.75rem] font-semibold transition-transform enabled:active:scale-95"
+            className="flex-1 rounded-lg border border-current/25 px-2 py-1 text-[0.75rem] font-semibold transition-transform active:opacity-70"
           >
             {a.charAt(0) + a.slice(1).toLowerCase()} {counts[a.toLowerCase() as "yes" | "no" | "maybe"]}
           </button>
@@ -133,14 +134,14 @@ export function ContactCardView({
 }) {
   return (
     <div className={shell(out)} data-testid="contact-card">
-      <p className="flex items-center gap-1.5 text-[0.6875rem] font-semibold uppercase tracking-wide opacity-80">
+      <p className="flex items-center gap-1.5 text-xs font-semibold opacity-80">
         <UserCardIcon className="h-3.5 w-3.5" /> Contact
       </p>
       <div className="mt-1.5 flex items-center gap-2.5">
         <Avatar label={card.name} size="md" />
         <div className="min-w-0">
           <p className="truncate font-semibold">{card.name}</p>
-          <p className="truncate text-[0.8125rem] opacity-85">{card.number}</p>
+          <p className="truncate text-[0.8125rem] opacity-85">{prettyPhone(card.number)}</p>
         </div>
       </div>
       <div className="mt-2 flex gap-1.5">
@@ -150,7 +151,7 @@ export function ContactCardView({
             e.stopPropagation();
             onMessage();
           }}
-          className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-current/25 px-2 py-1 text-[0.75rem] font-semibold active:scale-95"
+          className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-current/25 px-2 py-1 text-[0.75rem] font-semibold active:opacity-70"
         >
           <MessageIcon className="h-3.5 w-3.5" /> Message
         </button>
@@ -161,7 +162,7 @@ export function ContactCardView({
               e.stopPropagation();
               onSave();
             }}
-            className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-current/25 px-2 py-1 text-[0.75rem] font-semibold active:scale-95"
+            className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-current/25 px-2 py-1 text-[0.75rem] font-semibold active:opacity-70"
           >
             <PlusIcon className="h-3.5 w-3.5" /> Save
           </button>

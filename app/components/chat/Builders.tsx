@@ -21,11 +21,11 @@ export function PollBuilder({ onSend, onClose }: { onSend: (body: string) => voi
         </button>
       }
     >
-      <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400" htmlFor="poll-q">
+      <label className="block text-xs font-semibold text-ink-3" htmlFor="poll-q">
         Question
       </label>
       <input id="poll-q" autoFocus value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={120} placeholder="Ask a question" className={`mt-1 ${FIELD_CLASS}`} />
-      <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Options</p>
+      <p className="mt-4 text-xs font-semibold text-ink-3">Options</p>
       <div className="mt-1 space-y-2">
         {options.map((o, i) => (
           <div key={i} className="flex items-center gap-2">
@@ -38,7 +38,7 @@ export function PollBuilder({ onSend, onClose }: { onSend: (body: string) => voi
               className={FIELD_CLASS}
             />
             {options.length > 2 && (
-              <button type="button" onClick={() => setOptions((cur) => cur.filter((_, j) => j !== i))} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-900/5 dark:text-slate-300" aria-label={`Remove option ${i + 1}`}>
+              <button type="button" onClick={() => setOptions((cur) => cur.filter((_, j) => j !== i))} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-raised" aria-label={`Remove option ${i + 1}`}>
                 <TrashIcon className="h-4 w-4" />
               </button>
             )}
@@ -46,11 +46,11 @@ export function PollBuilder({ onSend, onClose }: { onSend: (body: string) => voi
         ))}
       </div>
       {options.length < 6 && (
-        <button type="button" onClick={() => setOptions((cur) => [...cur, ""])} className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-[#C0272D] dark:text-[#ff6b72]">
+        <button type="button" onClick={() => setOptions((cur) => [...cur, ""])} className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-brand-text">
           <PlusIcon className="h-4 w-4" /> Add option
         </button>
       )}
-      <p className="mt-4 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+      <p className="mt-4 text-xs leading-relaxed text-ink-3">
         A poll goes out as an ordinary text. People vote by replying with an option&apos;s number, and the votes are counted here.
       </p>
     </Sheet>
@@ -84,13 +84,13 @@ export function EventBuilder({ onSend, onClose }: { onSend: (body: string) => vo
         </button>
       }
     >
-      <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400" htmlFor="ev-title">Event name</label>
+      <label className="block text-xs font-semibold text-ink-3" htmlFor="ev-title">Event name</label>
       <input id="ev-title" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder="Team lunch" className={`mt-1 ${FIELD_CLASS}`} />
-      <label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400" htmlFor="ev-when">Date and time</label>
+      <label className="mt-4 block text-xs font-semibold text-ink-3" htmlFor="ev-when">Date and time</label>
       <input id="ev-when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className={`mt-1 ${FIELD_CLASS}`} />
-      <label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400" htmlFor="ev-place">Place (optional)</label>
+      <label className="mt-4 block text-xs font-semibold text-ink-3" htmlFor="ev-place">Place (optional)</label>
       <input id="ev-place" value={place} onChange={(e) => setPlace(e.target.value)} maxLength={80} placeholder="Cafe Roma" className={`mt-1 ${FIELD_CLASS}`} />
-      <p className="mt-4 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+      <p className="mt-4 text-xs leading-relaxed text-ink-3">
         People answer by replying YES, NO or MAYBE, and the answers are counted here.
       </p>
     </Sheet>
@@ -131,8 +131,8 @@ export function LocationSheet({ onSend, onClose }: { onSend: (body: string) => v
         </button>
       }
     >
-      {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
-      {!pos && !error && <p className="py-6 text-center text-sm text-slate-500">Finding your location…</p>}
+      {error && <p className="rounded-xl bg-brand-soft px-3.5 py-3 text-sm text-brand-text">{error}</p>}
+      {!pos && !error && <p className="py-6 text-center text-sm text-ink-3">Finding your location…</p>}
       {pos && (
         <>
           <div className="overflow-hidden rounded-xl">
@@ -144,8 +144,8 @@ export function LocationSheet({ onSend, onClose }: { onSend: (body: string) => v
               className="pointer-events-none block h-48 w-full border-0"
             />
           </div>
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Accurate to about {Math.round(pos.accuracy)} m</p>
-          <label className="mt-3 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400" htmlFor="loc-label">Name (optional)</label>
+          <p className="mt-2 text-xs text-ink-3">Accurate to about {Math.round(pos.accuracy)} m</p>
+          <label className="mt-3 block text-xs font-semibold text-ink-3" htmlFor="loc-label">Name (optional)</label>
           <input id="loc-label" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={40} placeholder="Office" className={`mt-1 ${FIELD_CLASS}`} />
         </>
       )}

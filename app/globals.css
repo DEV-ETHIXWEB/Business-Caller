@@ -31,27 +31,100 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Page, panels, and things that sit on panels. */
+  --ground: #f1f1f3;
+  --surface: #ffffff;
+  --raised: #f0f0f3;
+  --field: #f0f0f3;
+  --line: #e2e2e7;
+  /* Main text, supporting text, and quiet detail (4.5:1 or better on all three). */
+  --ink: #16171b;
+  --ink-2: #44464e;
+  --ink-3: #666872;
+  /* Red means one of three things: urgent, missed, or the main action. */
+  --brand: #c0272d;
+  --brand-strong: #a01e24;
+  --brand-text: #b3222a;
+  --brand-soft: #fbeaeb;
+  --go: #15784a;
+  /* Received messages, and the ground a chat sits on. */
+  --bubble-in: #ffffff;
+  --chat: #ececf0;
+  --chat-dot: rgb(22 23 27 / 0.1);
+  --go-text: #15784a;
+  --background: var(--ground);
+  --foreground: var(--ink);
 }
 
 @theme inline {
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-field: var(--field);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-text: var(--brand-text);
+  --color-brand-soft: var(--brand-soft);
+  --color-go: var(--go);
+  --color-go-text: var(--go-text);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
+  /* Two shadows, both for things that float over the page. Nothing that
+     sits in the page has one. */
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.08), 0 8px 24px rgb(0 0 0 / 0.14);
+  --shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.16);
+}
+
+@theme {
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-3xl: 16px;
 }
 
 .dark {
-  --background: #0a0a0a;
-  --foreground: #ededed;
+  --ground: #0d0e10;
+  --surface: #141518;
+  --raised: #212329;
+  --field: #1f2126;
+  --line: #2a2c32;
+  --ink: #f1f1f3;
+  --ink-2: #c5c6cc;
+  --ink-3: #989aa4;
+  --brand-text: #ff7f84;
+  --brand-soft: #3a1b1e;
+  --go-text: #4fc38a;
+  --bubble-in: #25272d;
+  --chat: #0d0e10;
+  --chat-dot: rgb(255 255 255 / 0.08);
   color-scheme: dark;
 }
 
 body {
-  background: var(--background);
+  background: var(--surface);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-archivo), system-ui, sans-serif;
+}
+
+/* Side by side, the panels sit on a slightly darker ground. */
+@media (min-width: 1024px) {
+  body {
+    background: var(--ground);
+  }
+}
+
+/* Screen titles, set wide to match the wordmark. */
+@utility title-wide {
+  font-stretch: 114%;
+  font-weight: 650;
+  letter-spacing: -0.012em;
 }
 
 /* Shared entrance animations for overlays, tab switches, and list rows -
@@ -98,30 +171,6 @@ body {
     transform: translateX(0);
   }
 }
-
-/* A slow light sweep across the preset avatar glyphs - a subtle
-   "holographic foil" touch, not a full loop of activity. */
-@keyframes avatar-shimmer {
-  0%,
-  15% {
-    transform: translateX(-130%) rotate(20deg);
-  }
-  55%,
-  100% {
-    transform: translateX(230%) rotate(20deg);
-  }
-}
-
-.avatar-shimmer {
-  animation: avatar-shimmer 4s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .avatar-shimmer {
-    animation: none;
-  }
-}
-
 
 /* --- App-like mobile behaviour ------------------------------------------ */
 
@@ -176,6 +225,21 @@ select {
   touch-action: manipulation;
 }
 
+/* With a mouse, scrollbars stay on screen, so they follow the theme. Phones
+   draw their own. */
+@media (hover: hover) and (pointer: fine) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--ink-3) 45%, transparent) transparent;
+  }
+}
+
+/* Keyboard focus is always visible; fields show theirs with a border. */
+:focus-visible:not(input, textarea, select) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
 /* iOS Safari zooms the whole page into any focused field whose font is under
    16px, and does not zoom back out - the "it zooms when I type" problem. Every
    field is 16px on phones/tablets, whatever size the utility classes give it
@@ -188,36 +252,40 @@ select {
   }
 }
 
+/* The number being dialled is the one field set large, on every screen. */
+.dial-number.dial-number {
+  font-size: 1.75rem !important;
+}
+
+.dial-number.dial-number:placeholder-shown {
+  font-size: 1.25rem !important;
+}
+
 /* --- WhatsApp-style chat ------------------------------------------------- */
 
-/* Faint dotted wallpaper behind the messages, tinted with the brand red. */
-.chat-wallpaper {
-  background-image:
-    radial-gradient(circle at 2px 2px, rgba(192, 39, 45, 0.07) 1.2px, transparent 1.4px),
-    radial-gradient(circle at 13px 13px, rgba(192, 39, 45, 0.045) 1px, transparent 1.2px);
-  background-size: 26px 26px;
+/* The ground behind the messages. Settings picks one for every chat, and a
+   single chat can override it (data-wp). */
+.chat-wallpaper,
+.chat-wallpaper[data-wp="dots"] {
+  background-color: var(--chat);
+  background-image: radial-gradient(circle at 2px 2px, var(--chat-dot) 1px, transparent 1.3px);
+  background-size: 22px 22px;
 }
 
-.dark .chat-wallpaper {
-  background-image:
-    radial-gradient(circle at 2px 2px, rgba(255, 255, 255, 0.05) 1.2px, transparent 1.4px),
-    radial-gradient(circle at 13px 13px, rgba(224, 85, 92, 0.06) 1px, transparent 1.2px);
-}
-
-/* Chat wallpaper choices (Settings > Chat wallpaper). */
-html[data-wallpaper="plain"] .chat-wallpaper {
+html[data-wallpaper="plain"] .chat-wallpaper:not([data-wp="dots"]),
+.chat-wallpaper[data-wp="plain"] {
+  background-color: var(--chat);
   background-image: none;
 }
 
-html[data-wallpaper="blush"] .chat-wallpaper {
-  /* One smooth wash, not the 26px dot tile the default wallpaper repeats. */
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
-  background-image: linear-gradient(180deg, rgba(192, 39, 45, 0.07), rgba(245, 239, 238, 0.6) 55%, rgba(192, 39, 45, 0.05));
+html[data-wallpaper="blush"] .chat-wallpaper:not([data-wp="dots"], [data-wp="plain"]),
+.chat-wallpaper[data-wp="blush"] {
+  background-color: var(--brand-soft);
+  background-image: none;
 }
 
-html.dark[data-wallpaper="blush"] .chat-wallpaper {
-  background-image: linear-gradient(180deg, rgba(192, 39, 45, 0.16), rgba(12, 13, 16, 0) 55%, rgba(192, 39, 45, 0.1));
+.bubble-in {
+  background-color: var(--bubble-in);
 }
 
 /* The little tail on the first bubble of each run of messages. */
@@ -232,19 +300,16 @@ html.dark[data-wallpaper="blush"] .chat-wallpaper {
 
 .bubble-tail-out::after {
   right: -7px;
-  background: #e0555c;
+  background: #b8262c;
   clip-path: polygon(0 0, 100% 0, 0 100%);
 }
 
 .bubble-tail-in::after {
   left: -7px;
-  background: #ffffff;
+  background: var(--bubble-in);
   clip-path: polygon(0 0, 100% 0, 100% 100%);
 }
 
-.dark .bubble-tail-in::after {
-  background: #26272c;
-}
 
 /* Brief highlight on a message you jumped to (starred, pinned, a quote). */
 @keyframes flash-message {
@@ -268,57 +333,27 @@ html.dark[data-wallpaper="blush"] .chat-wallpaper {
   }
 }
 
-/* --- Bubble colours (Settings > Bubble colour) and per-chat wallpaper -------------- */
+/* --- Bubble colours (Settings > Bubble colour) ----------------------------- */
 
 .bubble-out {
-  background-image: linear-gradient(to bottom, var(--bubble-from, #e0555c), var(--bubble-to, #C0272D));
+  background-color: var(--bubble, #b8262c);
   color: #ffffff;
 }
 
 .bubble-tail-out::after {
-  background: var(--bubble-from, #e0555c);
+  background: var(--bubble, #b8262c);
 }
 
 html[data-bubble="wine"] {
-  --bubble-from: #9a2f3d;
-  --bubble-to: #5b1420;
+  --bubble: #6b1a28;
 }
 
 html[data-bubble="charcoal"] {
-  --bubble-from: #64748b;
-  --bubble-to: #334155;
+  --bubble: #454b57;
 }
 
 html[data-bubble="black"] {
-  --bubble-from: #3b3d45;
-  --bubble-to: #0f1013;
-}
-
-.chat-wallpaper[data-wp="plain"] {
-  background-image: none;
-}
-
-.chat-wallpaper[data-wp="dots"] {
-  background-image:
-    radial-gradient(circle at 2px 2px, rgba(192, 39, 45, 0.07) 1.2px, transparent 1.4px),
-    radial-gradient(circle at 13px 13px, rgba(192, 39, 45, 0.045) 1px, transparent 1.2px);
-  background-size: 26px 26px;
-}
-
-.dark .chat-wallpaper[data-wp="dots"] {
-  background-image:
-    radial-gradient(circle at 2px 2px, rgba(255, 255, 255, 0.05) 1.2px, transparent 1.4px),
-    radial-gradient(circle at 13px 13px, rgba(224, 85, 92, 0.06) 1px, transparent 1.2px);
-}
-
-.chat-wallpaper[data-wp="blush"] {
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
-  background-image: linear-gradient(180deg, rgba(192, 39, 45, 0.07), rgba(245, 239, 238, 0.6) 55%, rgba(192, 39, 45, 0.05));
-}
-
-.dark .chat-wallpaper[data-wp="blush"] {
-  background-image: linear-gradient(180deg, rgba(192, 39, 45, 0.16), rgba(12, 13, 16, 0) 55%, rgba(192, 39, 45, 0.1));
+  --bubble: #1c1d22;
 }
 
 /* The PIN dots shake on a wrong PIN. */

@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { SURFACE_COLOR } from "@/lib/theme";
 
 // Served automatically at /manifest.webmanifest, with Next.js injecting the
 // <link rel="manifest"> tag - this is what lets "Add to Home Screen" (and
@@ -11,8 +12,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Browser-based outbound dialer for the business Twilio line.",
     start_url: "/",
     display: "standalone",
-    background_color: "#0c0d10",
-    theme_color: "#0c0d10",
+    background_color: SURFACE_COLOR.light,
+    theme_color: SURFACE_COLOR.light,
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png" },

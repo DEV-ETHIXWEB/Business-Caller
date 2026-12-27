@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import { isValidPin } from "@/lib/lock";
-import { BackspaceIcon, LockIcon } from "../icons";
+import { BackspaceIcon } from "../icons";
 import { FIELD_CLASS, PRIMARY_CLASS, Sheet } from "../chat/Sheet";
 
 export interface PinAttempt {
@@ -78,22 +78,19 @@ export function PinPad({
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const key = "flex h-16 w-16 items-center justify-center rounded-full border border-white/60 bg-white/70 text-2xl font-medium text-slate-800 shadow-[0_8px_16px_-8px_rgba(15,23,42,0.4)] transition-all active:scale-90 disabled:opacity-40 dark:border-white/10 dark:bg-white/10 dark:text-slate-100";
+  const key = "flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-full bg-raised text-2xl font-medium text-ink transition-colors hover:bg-line active:bg-line disabled:opacity-40";
 
   return (
     <div className="flex flex-col items-center px-6" data-testid="pin-pad">
-      <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-b from-[#e0555c] to-[#C0272D] text-white shadow-[0_12px_24px_-10px_rgba(192,39,45,0.7)]">
-        <LockIcon className="h-6 w-6" />
-      </div>
-      <h2 className="mt-4 text-xl font-semibold text-slate-900 dark:text-white">{title}</h2>
-      {subtitle && <p className="mt-1 max-w-xs text-center text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
+      <h2 className="title-wide text-2xl text-ink">{title}</h2>
+      {subtitle && <p className="mt-1 max-w-xs text-center text-sm text-ink-3">{subtitle}</p>}
 
       <div className={`mt-6 flex gap-3 ${shake ? "animate-[pin-shake_0.4s]" : ""}`} role="img" aria-label={`${digits.length} of ${length} digits entered`}>
         {Array.from({ length }, (_, i) => (
-          <span key={i} className={`h-3.5 w-3.5 rounded-full border-2 transition-all ${i < digits.length ? "scale-110 border-[#C0272D] bg-[#C0272D]" : "border-slate-400 dark:border-slate-500"}`} />
+          <span key={i} className={`h-3.5 w-3.5 rounded-full border-2 transition-colors ${i < digits.length ? "border-ink bg-ink" : "border-ink-3"}`} />
         ))}
       </div>
-      <p className="mt-3 h-5 text-sm text-[#C0272D] dark:text-[#ff6b72]" role="alert">
+      <p className="mt-3 h-5 text-sm text-brand-text" role="alert">
         {wait > 0 ? `Too many wrong tries. Try again in ${wait}s.` : error}
       </p>
 
@@ -107,7 +104,7 @@ export function PinPad({
         <button type="button" onClick={() => void push("0")} disabled={wait > 0 || busy} className={key} aria-label="0">
           0
         </button>
-        <button type="button" onClick={back} disabled={busy} className={`${key} !border-transparent !bg-transparent !shadow-none`} aria-label="Delete last digit of the PIN">
+        <button type="button" onClick={back} disabled={busy} className={`${key} !bg-transparent`} aria-label="Delete last digit of the PIN">
           <BackspaceIcon className="h-6 w-6" />
         </button>
       </div>
@@ -123,7 +120,7 @@ export function LockScreen({ length, onSubmit, initialWait, onForgot }: { length
       role="dialog"
       aria-modal="true"
       aria-label="App locked"
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-gradient-to-br from-[#F7F2F1] via-white to-[#F5EFEE] dark:from-[#0c0d10] dark:via-[#120a0b] dark:to-black"
+      className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-surface"
     >
       <Image src="/ethixweb-logo.png" alt="Ethixweb" width={140} height={22} className="mb-8 h-5 w-auto dark:invert" />
       <PinPad
@@ -133,7 +130,7 @@ export function LockScreen({ length, onSubmit, initialWait, onForgot }: { length
         onSubmit={onSubmit}
         initialWait={initialWait}
         footer={
-          <button type="button" onClick={onForgot} className="text-sm font-semibold text-[#C0272D] dark:text-[#ff6b72]">
+          <button type="button" onClick={onForgot} className="text-sm font-semibold text-brand-text">
             Forgot PIN? Sign out
           </button>
         }
@@ -145,13 +142,13 @@ export function LockScreen({ length, onSubmit, initialWait, onForgot }: { length
 // Asks for the PIN before doing something sensitive.
 export function PinPromptSheet({ length, title, onSubmit, onClose, initialWait }: { length: number; title: string; onSubmit: (pin: string) => Promise<PinAttempt>; onClose: () => void; initialWait: number }) {
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 backdrop-blur-sm animate-[fade-in_0.15s_ease-out] lg:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 animate-[fade-in_0.15s_ease-out] lg:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="w-full rounded-t-3xl border border-white/70 bg-white px-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 shadow-[0_-20px_50px_-15px_rgba(15,23,42,0.4)] animate-[slide-fade-in_0.2s_ease-out] dark:border-white/10 dark:bg-[#17181c] lg:max-w-sm lg:rounded-3xl"
+        className="w-full rounded-t-3xl bg-surface px-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 shadow-sheet animate-[slide-fade-in_0.2s_ease-out] lg:max-w-sm lg:rounded-3xl"
       >
         <PinPad
           length={length}
@@ -162,7 +159,7 @@ export function PinPromptSheet({ length, title, onSubmit, onClose, initialWait }
           }}
           initialWait={initialWait}
           footer={
-            <button type="button" onClick={onClose} className="text-sm font-semibold text-slate-500 dark:text-slate-400">
+            <button type="button" onClick={onClose} className="text-sm font-semibold text-ink-3">
               Cancel
             </button>
           }
@@ -189,12 +186,12 @@ export function PinSetupSheet({ title, onSet, onClose }: { title: string; onSet:
         </button>
       }
     >
-      <p className="text-sm text-slate-500 dark:text-slate-400">A PIN of 4 to 8 digits. It stays on this device, and only a scrambled copy of it is kept.</p>
-      <label htmlFor="pin-new" className="mt-4 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">New PIN</label>
+      <p className="text-sm text-ink-3">A PIN of 4 to 8 digits. It stays on this device, and only a scrambled copy of it is kept.</p>
+      <label htmlFor="pin-new" className="mt-4 block text-xs font-semibold text-ink-3">New PIN</label>
       <input id="pin-new" autoFocus type="password" inputMode="numeric" autoComplete="new-password" maxLength={8} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} aria-label="New PIN" className={`mt-1 ${FIELD_CLASS}`} />
-      <label htmlFor="pin-again" className="mt-3 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Confirm PIN</label>
+      <label htmlFor="pin-again" className="mt-3 block text-xs font-semibold text-ink-3">Confirm PIN</label>
       <input id="pin-again" type="password" inputMode="numeric" autoComplete="new-password" maxLength={8} value={again} onChange={(e) => setAgain(e.target.value.replace(/\D/g, ""))} aria-label="Confirm PIN" className={`mt-1 ${FIELD_CLASS}`} />
-      <p className="mt-2 h-5 text-sm text-[#C0272D] dark:text-[#ff6b72]" role="alert">{problem}</p>
+      <p className="mt-2 h-5 text-sm text-brand-text" role="alert">{problem}</p>
     </Sheet>
   );
 }
@@ -213,7 +210,7 @@ export function SecretSheet({ onSet, onClose }: { onSet: (word: string) => void;
         </button>
       }
     >
-      <p className="text-sm text-slate-500 dark:text-slate-400">
+      <p className="text-sm text-ink-3">
         Typing this word in the chat search box opens your locked chats, so they stay out of sight until you want them. Choose 4 to 20 characters.
       </p>
       <input autoFocus type="password" autoComplete="off" maxLength={20} value={word} onChange={(e) => setWord(e.target.value)} aria-label="Secret code" placeholder="A word only you know" className={`mt-4 ${FIELD_CLASS}`} />

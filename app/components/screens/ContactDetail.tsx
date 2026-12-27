@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Avatar } from "../Avatar";
 import { ArrowLeftIcon, MessageIcon, PencilIcon, PhoneIcon, PlusIcon, TrashIcon } from "../icons";
 import { allNumbers, type Contact, type ContactNumber } from "@/lib/contacts";
-import { isValidE164, normalizePhoneNumber } from "@/lib/phone";
+import { isValidE164, normalizePhoneNumber, prettyPhone } from "@/lib/phone";
 import type { CallLogEntry } from "@/lib/callLog";
 
 // One person's page: everything known about them, and the things you'd want
@@ -34,10 +34,10 @@ export interface ContactDetailProps {
 }
 
 const FIELD_CLASS =
-  "w-full rounded-2xl border border-white/70 bg-white/70 px-3.5 py-2.5 text-[0.9375rem] text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#C0272D]/40 focus:ring-4 focus:ring-[#C0272D]/15 dark:border-white/10 dark:bg-white/5 dark:text-slate-50 dark:placeholder:text-slate-500";
+  "w-full rounded-xl border border-transparent bg-field px-3.5 py-2.5 text-[0.9375rem] text-ink outline-none transition-colors placeholder:text-ink-3 focus:border-ink focus:bg-surface";
 
 const ACTION_CLASS =
-  "flex flex-1 flex-col items-center gap-1.5 rounded-2xl border border-white/60 bg-white/60 py-3 text-xs font-medium text-slate-600 transition-all active:scale-95 dark:border-white/10 dark:bg-white/5 dark:text-slate-300";
+  "flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-raised text-[0.9375rem] font-semibold text-ink transition-colors hover:bg-line active:bg-line";
 
 export function ContactDetail({
   contact,
@@ -114,17 +114,17 @@ export function ContactDetail({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-gradient-to-br from-[#F7F2F1] via-white to-[#F5EFEE] animate-[chat-in_0.22s_ease-out] dark:from-[#0c0d10] dark:via-[#120a0b] dark:to-black">
-      <header className="flex shrink-0 items-center gap-1 border-b border-slate-900/5 px-2 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] dark:border-white/5">
+    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface animate-[chat-in_0.22s_ease-out]">
+      <header className="flex shrink-0 items-center gap-1 border-b border-line px-2 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <button
           type="button"
           onClick={onClose}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-all active:scale-90 active:bg-slate-900/5 dark:text-slate-300 dark:active:bg-white/10"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised"
           aria-label="Back"
         >
           <ArrowLeftIcon className="h-5 w-5" />
         </button>
-        <p className="min-w-0 flex-1 truncate pl-1 text-base font-semibold text-slate-900 dark:text-white">
+        <p className="min-w-0 flex-1 truncate pl-1 text-base font-semibold text-ink">
           {editing ? "Edit contact" : "Contact"}
         </p>
         {!editing && (
@@ -132,7 +132,7 @@ export function ContactDetail({
             <button
               type="button"
               onClick={startEditing}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-all active:scale-90 active:bg-slate-900/5 dark:text-slate-300 dark:active:bg-white/10"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised"
               aria-label="Edit contact"
             >
               <PencilIcon className="h-4.5 w-4.5" />
@@ -140,7 +140,7 @@ export function ContactDetail({
             <button
               type="button"
               onClick={() => onDelete(contact)}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#C0272D] transition-all active:scale-90 active:bg-slate-900/5 dark:text-[#ff6b72] dark:active:bg-white/10"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-brand-text transition-colors active:opacity-70 active:bg-raised"
               aria-label="Delete contact"
             >
               <TrashIcon className="h-4.5 w-4.5" />
@@ -155,10 +155,10 @@ export function ContactDetail({
           {editing ? (
             <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Name" className={`${FIELD_CLASS} mt-4 text-center text-lg font-semibold`} />
           ) : (
-            <h2 className="mt-3 text-xl font-semibold tracking-wide text-slate-900 dark:text-white">{contact.name}</h2>
+            <h2 className="title-wide mt-3 text-2xl text-ink">{contact.name}</h2>
           )}
           {!editing && contact.company && (
-            <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{contact.company}</p>
+            <p className="mt-0.5 text-sm text-ink-3">{contact.company}</p>
           )}
         </div>
 
@@ -178,7 +178,7 @@ export function ContactDetail({
         {editing ? (
           <div className="mt-6 space-y-3">
             <div>
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Main number</p>
+              <p className="mb-1.5 text-xs font-semibold text-ink-3">Main number</p>
               <input value={primary} onChange={(e) => setPrimary(e.target.value)} inputMode="tel" aria-label="Main number" className={FIELD_CLASS} />
             </div>
 
@@ -207,7 +207,7 @@ export function ContactDetail({
                 <button
                   type="button"
                   onClick={() => setExtras(extras.filter((_, j) => j !== i))}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-slate-500 transition-all active:scale-90 dark:text-slate-400"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-ink-3 transition-colors active:opacity-70"
                   aria-label="Remove this number"
                 >
                   <TrashIcon className="h-4 w-4" />
@@ -218,18 +218,18 @@ export function ContactDetail({
             <button
               type="button"
               onClick={() => setExtras([...extras, { label: "Work", number: "" }])}
-              className="flex items-center gap-1.5 rounded-full border border-white/60 bg-white/60 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-all active:scale-95 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+              className="flex items-center gap-1.5 rounded-lg border border-line bg-raised px-3 py-1.5 text-xs font-semibold text-ink-2 transition-colors active:opacity-70"
             >
               <PlusIcon className="h-3.5 w-3.5" />
               Add another number
             </button>
 
             <div>
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Company</p>
+              <p className="mb-1.5 text-xs font-semibold text-ink-3">Company</p>
               <input value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Optional" aria-label="Company" className={FIELD_CLASS} />
             </div>
             <div>
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Notes</p>
+              <p className="mb-1.5 text-xs font-semibold text-ink-3">Notes</p>
               <textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
@@ -240,7 +240,7 @@ export function ContactDetail({
               />
             </div>
 
-            {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+            {error && <p className="text-sm text-brand-text">{error}</p>}
 
             <div className="flex gap-2 pt-1">
               <button
@@ -249,14 +249,14 @@ export function ContactDetail({
                   setEditing(false);
                   setError(null);
                 }}
-                className="flex-1 rounded-full border border-slate-900/10 py-2.5 text-sm font-semibold text-slate-600 transition-all active:scale-[0.98] dark:border-white/10 dark:text-slate-300"
+                className="flex-1 rounded-xl bg-raised py-3 text-sm font-semibold text-ink transition-colors hover:bg-line active:bg-line"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={save}
-                className="flex-1 rounded-full bg-gradient-to-b from-[#e0555c] to-[#C0272D] py-2.5 text-sm font-semibold text-white transition-all active:scale-[0.98]"
+                className="flex-1 rounded-xl bg-brand py-3 text-sm font-semibold text-white transition-colors active:opacity-70"
               >
                 Save
               </button>
@@ -264,29 +264,29 @@ export function ContactDetail({
           </div>
         ) : (
           <>
-            <div className="mt-6 space-y-2">
+            <div className="mt-6 border-t border-line">
               {numbers.map((entry, i) => (
                 <div
                   key={`${entry.number}-${i}`}
-                  className="flex items-center gap-3 rounded-2xl border border-white/60 bg-white/60 px-3.5 py-3 dark:border-white/10 dark:bg-white/5"
+                  className="flex items-center gap-2 border-b border-line py-3"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="text-[0.6875rem] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">{entry.label}</p>
-                    <p className="truncate text-[0.9375rem] tabular-nums text-slate-800 dark:text-slate-100">{entry.number}</p>
+                    <p className="text-xs text-ink-3">{entry.label}</p>
+                    <p className="truncate text-[0.9375rem] tabular-nums text-ink">{prettyPhone(entry.number)}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => onCall(entry.number)}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition-all active:scale-90 dark:text-slate-400"
-                    aria-label={`Call ${entry.number}`}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-raised active:bg-raised"
+                    aria-label={`Call ${prettyPhone(entry.number)}`}
                   >
                     <PhoneIcon className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
                     onClick={() => onMessage(entry.number)}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition-all active:scale-90 dark:text-slate-400"
-                    aria-label={`Text ${entry.number}`}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-raised active:bg-raised"
+                    aria-label={`Text ${prettyPhone(entry.number)}`}
                   >
                     <MessageIcon className="h-4 w-4" />
                   </button>
@@ -295,31 +295,31 @@ export function ContactDetail({
             </div>
 
             {contact.notes && (
-              <div className="mt-4 rounded-2xl border border-white/60 bg-white/60 px-3.5 py-3 dark:border-white/10 dark:bg-white/5">
-                <p className="text-[0.6875rem] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Notes</p>
-                <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-200">{contact.notes}</p>
+              <div className="border-b border-line py-3">
+                <p className="text-xs font-semibold text-ink-3">Notes</p>
+                <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink-2">{contact.notes}</p>
               </div>
             )}
 
-            <div className="mt-6">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Recent calls</p>
+            <div className="mt-7">
+              <p className="text-base font-semibold text-ink">Recent calls</p>
               {calls.length === 0 ? (
-                <p className="mt-2 text-sm text-slate-400 dark:text-slate-500">No calls with this person yet.</p>
+                <p className="mt-2 text-sm text-ink-3">No calls with this person yet.</p>
               ) : (
-                <div className="mt-2 space-y-1.5">
+                <div className="mt-1">
                   {calls.slice(0, 15).map((entry) => (
                     <div
                       key={entry.sid}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-white/50 bg-white/50 px-3 py-2 dark:border-white/5 dark:bg-white/[0.03]"
+                      className="flex items-center justify-between gap-3 border-b border-line py-2.5"
                     >
                       <p
                         className={`min-w-0 flex-1 truncate text-[0.8125rem] ${
-                          isMissed(entry) ? "text-[#C0272D] dark:text-[#ff6b72]" : "text-slate-600 dark:text-slate-300"
+                          isMissed(entry) ? "text-brand-text" : "text-ink-2"
                         }`}
                       >
                         {statusLabel(entry)}
                       </p>
-                      <span className="shrink-0 text-[0.6875rem] text-slate-400 dark:text-slate-500">{relativeDay(entry.at)}</span>
+                      <span className="shrink-0 text-[0.8125rem] text-ink-3">{relativeDay(entry.at)}</span>
                     </div>
                   ))}
                 </div>

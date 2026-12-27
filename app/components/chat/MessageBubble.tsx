@@ -68,8 +68,8 @@ export function MessageBubble(p: BubbleProps) {
 
   const time = (
     <span
-      className={`inline-flex select-none items-center gap-1 text-[0.625rem] leading-none ${
-        emojiOnly ? "text-slate-400 dark:text-slate-500" : out ? "text-white/75" : "text-slate-400"
+      className={`inline-flex select-none items-center gap-1 text-[0.6875rem] leading-none ${
+        emojiOnly ? "text-ink-3" : out ? "text-white/75" : "text-ink-3"
       }`}
     >
       {p.starred && <StarIcon filled className="h-2.5 w-2.5" />}
@@ -125,10 +125,10 @@ export function MessageBubble(p: BubbleProps) {
   // pixels of overflow on a 320px-wide screen.
   const bubbleClass = emojiOnly
     ? "px-1 py-0.5"
-    : `${hasMedia || structured ? "p-1" : "px-3 py-1.5"} min-w-0 break-words [overflow-wrap:anywhere] shadow-[0_1px_1.5px_rgba(15,23,42,0.14)] ${
+    : `${hasMedia || structured ? "p-1" : "px-3 py-1.5"} min-w-0 break-words [overflow-wrap:anywhere] ${
         out
           ? `rounded-2xl bubble-out ${p.grouped ? "" : "bubble-tail-out rounded-tr-none"}`
-          : `rounded-2xl bg-white text-slate-800 dark:bg-[#26272c] dark:text-slate-100 ${p.grouped ? "" : "bubble-tail-in rounded-tl-none"}`
+          : `rounded-2xl bubble-in text-ink ${p.grouped ? "" : "bubble-tail-in rounded-tl-none"}`
       }`;
 
   return (
@@ -142,7 +142,7 @@ export function MessageBubble(p: BubbleProps) {
     >
       {dx > 8 && (
         <span
-          className="pointer-events-none absolute -left-9 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-slate-900/10 text-slate-600 dark:bg-white/15 dark:text-slate-200"
+          className="pointer-events-none absolute -left-9 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-raised text-ink-2"
           style={{ opacity: Math.min(1, dx / SWIPE_TRIGGER), transform: `translateY(-50%) scale(${dx >= SWIPE_TRIGGER ? 1.15 : 0.9})` }}
           aria-hidden
         >
@@ -150,7 +150,7 @@ export function MessageBubble(p: BubbleProps) {
         </span>
       )}
 
-      {p.senderLabel && !out && <p className="mb-0.5 ml-1 text-[0.6875rem] font-semibold text-[#C0272D] dark:text-[#ff6b72]">{p.senderLabel}</p>}
+      {p.senderLabel && !out && <p className="mb-0.5 ml-1 text-[0.6875rem] font-semibold text-brand-text">{p.senderLabel}</p>}
 
       <div
         onClick={(e) => {
@@ -161,7 +161,7 @@ export function MessageBubble(p: BubbleProps) {
           }
           if (!p.isPending) p.onSelect("toggle");
         }}
-        className={`relative text-[0.9375rem] leading-snug ${bubbleClass} ${p.selected ? "rounded-2xl outline outline-2 outline-offset-2 outline-[#C0272D]/50" : ""}`}
+        className={`relative text-[0.9375rem] leading-snug ${bubbleClass} ${p.selected ? "rounded-2xl outline outline-2 outline-offset-2 outline-brand/50" : ""}`}
       >
         {quote !== null && (
           <button
@@ -171,7 +171,7 @@ export function MessageBubble(p: BubbleProps) {
               p.onJumpToQuote(quote);
             }}
             className={`mb-1 block w-full rounded-lg border-l-4 px-2 py-1 text-left text-[0.8125rem] leading-snug ${
-              out ? "border-white/70 bg-black/15 text-white/90" : "border-[#C0272D] bg-slate-900/[0.05] text-slate-600 dark:bg-white/[0.07] dark:text-slate-300"
+              out ? "border-white/70 bg-black/15 text-white/90" : "border-brand bg-ink/[0.06] text-ink-2"
             }`}
             aria-label="Go to the quoted message"
           >
@@ -220,7 +220,7 @@ export function MessageBubble(p: BubbleProps) {
 
       {p.reaction && (
         <span
-          className={`relative -mt-1.5 inline-flex rounded-full border border-slate-900/10 bg-white px-1.5 py-0.5 text-sm leading-none shadow-sm dark:border-white/10 dark:bg-[#26272c] ${out ? "float-right mr-2" : "ml-2"}`}
+          className={`relative -mt-1.5 inline-flex rounded-full border border-line bg-surface px-1.5 py-0.5 text-sm leading-none ${out ? "float-right mr-2" : "ml-2"}`}
           aria-label={`Reaction ${p.reaction}`}
           data-testid="reaction-chip"
         >

@@ -1,5 +1,6 @@
 "use client";
 
+import { prettyPhone } from "@/lib/phone";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Avatar } from "../Avatar";
@@ -24,7 +25,7 @@ const DISAPPEAR: { label: string; seconds: number }[] = [
 ];
 
 const rowClass =
-  "flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left text-[0.9375rem] font-medium transition-colors hover:bg-slate-900/5 dark:hover:bg-white/10";
+  "flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left text-[0.9375rem] font-medium transition-colors hover:bg-raised";
 
 // Everything about one chat in one place, like WhatsApp's "Contact info":
 // shared media, documents and links, and each per-chat setting.
@@ -98,39 +99,39 @@ export function ChatInfo({
       role="tab"
       aria-selected={tab === id}
       onClick={() => setTab(id)}
-      className={`flex-1 rounded-full py-1.5 text-xs font-semibold transition-all ${tab === id ? "bg-gradient-to-b from-[#e0555c] to-[#C0272D] text-white" : "bg-slate-900/5 text-slate-600 dark:bg-white/10 dark:text-slate-300"}`}
+      className={`flex-1 rounded-lg py-2 text-[0.8125rem] font-semibold transition-colors ${tab === id ? "bg-ink text-surface" : "bg-surface text-ink-2"}`}
     >
       {label} {n}
     </button>
   );
 
   return createPortal(
-    <div className="fixed inset-0 z-[58] flex justify-end bg-black/30 backdrop-blur-[2px] animate-[fade-in_0.15s_ease-out]" onClick={onClose}>
+    <div className="fixed inset-0 z-[58] flex justify-end bg-black/30 animate-[fade-in_0.15s_ease-out]" onClick={onClose}>
       <aside
         role="dialog"
         aria-modal="true"
         aria-label="Contact info"
         onClick={(e) => e.stopPropagation()}
-        className={`flex h-full w-full flex-col overflow-hidden bg-gradient-to-br from-[#F7F2F1] via-white to-[#F5EFEE] dark:from-[#0c0d10] dark:via-[#120a0b] dark:to-black ${isDesktop ? "max-w-[26rem] border-l border-white/60 shadow-[-20px_0_50px_-20px_rgba(15,23,42,0.4)] animate-[chat-in_0.22s_ease-out] dark:border-white/10" : "animate-[chat-in_0.22s_ease-out]"}`}
+        className={`flex h-full w-full flex-col overflow-hidden bg-ground ${isDesktop ? "max-w-[26rem] border-l border-line animate-[chat-in_0.22s_ease-out]" : "animate-[chat-in_0.22s_ease-out]"}`}
       >
-        <header className="flex shrink-0 items-center gap-1 border-b border-slate-900/5 px-2 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] dark:border-white/5">
-          <button type="button" onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-full text-slate-600 active:scale-90 dark:text-slate-300" aria-label="Close contact info">
+        <header className="flex shrink-0 items-center gap-1 border-b border-line px-2 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+          <button type="button" onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-full text-ink-2 active:opacity-70" aria-label="Close contact info">
             <ArrowLeftIcon className="h-5 w-5" />
           </button>
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Contact info</h2>
+          <h2 className="title-wide text-xl text-ink">Contact info</h2>
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4">
           <div className="flex flex-col items-center text-center">
             <Avatar label={name ?? number} size="xl" />
-            <p className="mt-3 text-xl font-semibold text-slate-900 dark:text-white">{name ?? number}</p>
-            {name && <p className="text-sm text-slate-500 dark:text-slate-400">{number}</p>}
-            <div className="mt-4 flex gap-3">
-              <button type="button" onClick={onCall} className="flex w-20 flex-col items-center gap-1.5 rounded-2xl bg-white/70 py-3 text-xs font-semibold text-slate-700 shadow-sm active:scale-95 dark:bg-white/[0.06] dark:text-slate-200">
-                <PhoneIcon className="h-5 w-5 text-[#C0272D] dark:text-[#ff6b72]" /> Call
+            <p className="title-wide mt-3 text-2xl text-ink">{name ?? prettyPhone(number)}</p>
+            {name && <p className="text-sm text-ink-3 tabular-nums">{prettyPhone(number)}</p>}
+            <div className="mt-4 flex gap-2">
+              <button type="button" onClick={onCall} className="flex h-11 min-w-28 items-center justify-center gap-2 rounded-xl bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:bg-line active:bg-line">
+                <PhoneIcon className="h-4 w-4" /> Call
               </button>
-              <button type="button" onClick={onSearch} className="flex w-20 flex-col items-center gap-1.5 rounded-2xl bg-white/70 py-3 text-xs font-semibold text-slate-700 shadow-sm active:scale-95 dark:bg-white/[0.06] dark:text-slate-200">
-                <SearchIcon className="h-5 w-5 text-[#C0272D] dark:text-[#ff6b72]" /> Search
+              <button type="button" onClick={onSearch} className="flex h-11 min-w-28 items-center justify-center gap-2 rounded-xl bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:bg-line active:bg-line">
+                <SearchIcon className="h-4 w-4" /> Search
               </button>
             </div>
           </div>
@@ -146,12 +147,12 @@ export function ChatInfo({
                 (media.length ? (
                   <div className="grid grid-cols-3 gap-1.5">
                     {media.map((m, i) => (
-                      <button key={m.sid + i} type="button" onClick={() => { onJump(m.sid); onClose(); }} className="relative aspect-square overflow-hidden rounded-xl bg-slate-900/10 active:scale-95" aria-label={`Open ${m.kind} from ${new Date(m.at).toLocaleDateString()}`}>
+                      <button key={m.sid + i} type="button" onClick={() => { onJump(m.sid); onClose(); }} className="relative aspect-square overflow-hidden rounded-xl bg-raised active:opacity-70" aria-label={`Open ${m.kind} from ${new Date(m.at).toLocaleDateString()}`}>
                         {m.kind === "image" ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={m.url} alt="" loading="lazy" className="h-full w-full object-cover" />
                         ) : (
-                          <span className="flex h-full w-full items-center justify-center text-slate-600 dark:text-slate-300">
+                          <span className="flex h-full w-full items-center justify-center text-ink-2">
                             <VideoIcon className="h-7 w-7" />
                           </span>
                         )}
@@ -159,30 +160,30 @@ export function ChatInfo({
                     ))}
                   </div>
                 ) : (
-                  <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">No photos or videos in this chat yet.</p>
+                  <p className="py-6 text-center text-sm text-ink-3">No photos or videos in this chat yet.</p>
                 ))}
               {tab === "docs" &&
                 (docs.length ? (
                   <ul className="space-y-1">
                     {docs.map((d, i) => (
                       <li key={d.sid + i}>
-                        <button type="button" onClick={() => { onJump(d.sid); onClose(); }} className={rowClass + " text-slate-800 dark:text-slate-100"}>
+                        <button type="button" onClick={() => { onJump(d.sid); onClose(); }} className={rowClass + " text-ink"}>
                           {d.kind === "audio" ? <MusicIcon className="h-5 w-5 shrink-0" /> : <FileIcon className="h-5 w-5 shrink-0" />}
                           <span className="min-w-0 flex-1 truncate">{d.label}</span>
-                          <span className="shrink-0 text-xs font-normal text-slate-500 dark:text-slate-400">{new Date(d.at).toLocaleDateString([], { month: "short", day: "numeric" })}</span>
+                          <span className="shrink-0 text-xs font-normal text-ink-3">{new Date(d.at).toLocaleDateString([], { month: "short", day: "numeric" })}</span>
                         </button>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">No documents or voice messages yet.</p>
+                  <p className="py-6 text-center text-sm text-ink-3">No documents or voice messages yet.</p>
                 ))}
               {tab === "links" &&
                 (links.length ? (
                   <ul className="space-y-1">
                     {links.map((l, i) => (
                       <li key={l.sid + i}>
-                        <a href={l.url} target="_blank" rel="noopener noreferrer" className={rowClass + " text-slate-800 dark:text-slate-100"}>
+                        <a href={l.url} target="_blank" rel="noopener noreferrer" className={rowClass + " text-ink"}>
                           <DownloadIcon className="h-5 w-5 shrink-0 -rotate-90" />
                           <span className="min-w-0 flex-1 truncate">{l.url.replace(/^https?:\/\//, "")}</span>
                         </a>
@@ -190,18 +191,18 @@ export function ChatInfo({
                     ))}
                   </ul>
                 ) : (
-                  <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">No links shared yet.</p>
+                  <p className="py-6 text-center text-sm text-ink-3">No links shared yet.</p>
                 ))}
             </div>
           </section>
 
-          <section className="mt-6 rounded-3xl border border-white/70 bg-white/70 px-4 py-2 dark:border-white/10 dark:bg-white/[0.04]" aria-label="Chat settings">
-            <button type="button" onClick={muted ? () => prefs.mute(number, 0) : onMute} className={rowClass.replace("px-2", "px-0") + " text-slate-800 dark:text-slate-100"} aria-label={muted ? "Unmute notifications" : "Mute notifications"}>
+          <section className="mt-6 rounded-2xl bg-surface px-4 py-2" aria-label="Chat settings">
+            <button type="button" onClick={muted ? () => prefs.mute(number, 0) : onMute} className={rowClass.replace("px-2", "px-0") + " text-ink"} aria-label={muted ? "Unmute notifications" : "Mute notifications"}>
               {muted ? <BellIcon className="h-5 w-5" /> : <BellOffIcon className="h-5 w-5" />}
               <span className="flex-1">{muted ? "Unmute notifications" : "Mute notifications"}</span>
-              {muted && <span className="text-xs font-normal text-slate-500 dark:text-slate-400">Muted</span>}
+              {muted && <span className="text-xs font-normal text-ink-3">Muted</span>}
             </button>
-            <div className="divide-y divide-slate-900/5 dark:divide-white/5">
+            <div className="divide-y divide-line">
               <Toggle label="Favourite" checked={prefs.isFavorite(number)} onChange={() => prefs.toggleFavorite(number)} />
               <Toggle label="Archive chat" hint="Keeps it out of your main list." checked={prefs.isArchived(number)} onChange={() => prefs.toggleArchive(number)} />
               <Toggle
@@ -212,11 +213,11 @@ export function ChatInfo({
               />
             </div>
 
-            <div className="border-t border-slate-900/5 py-3 dark:border-white/5">
-              <p className="flex items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-100">
+            <div className="border-t border-line py-3">
+              <p className="flex items-center gap-2 text-sm font-medium text-ink">
                 <TimerIcon className="h-4 w-4" /> Disappearing messages
               </p>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Older texts are deleted from Twilio&apos;s records the next time this chat is open.</p>
+              <p className="mt-0.5 text-xs text-ink-3">Older texts are deleted from Twilio&apos;s records the next time this chat is open.</p>
               <div className="mt-2">
                 <Segmented
                   label="Disappearing messages"
@@ -227,8 +228,8 @@ export function ChatInfo({
               </div>
             </div>
 
-            <div className="border-t border-slate-900/5 py-3 dark:border-white/5">
-              <p className="text-sm font-medium text-slate-800 dark:text-slate-100">Chat wallpaper</p>
+            <div className="border-t border-line py-3">
+              <p className="text-sm font-medium text-ink">Chat wallpaper</p>
               <div className="mt-2">
                 <Segmented
                   label="Chat wallpaper"
@@ -244,18 +245,18 @@ export function ChatInfo({
               </div>
             </div>
 
-            <div className="border-t border-slate-900/5 py-3 dark:border-white/5">
-              <p className="flex items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-100">
+            <div className="border-t border-line py-3">
+              <p className="flex items-center gap-2 text-sm font-medium text-ink">
                 <TagIcon className="h-4 w-4" /> Labels
               </p>
               {prefs.prefs.labelDefs.length === 0 ? (
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">No labels yet. Make one from a chat&apos;s menu in the list.</p>
+                <p className="mt-1 text-xs text-ink-3">No labels yet. Make one from a chat&apos;s menu in the list.</p>
               ) : (
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {prefs.prefs.labelDefs.map((l) => {
                     const on = (prefs.prefs.chatLabels[number] ?? []).includes(l.id);
                     return (
-                      <button key={l.id} type="button" aria-pressed={on} onClick={() => prefs.toggleChatLabel(number, l.id)} className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all active:scale-95 ${on ? "border-transparent text-white" : "border-slate-900/10 text-slate-600 dark:border-white/10 dark:text-slate-300"}`} style={on ? { background: l.color } : undefined}>
+                      <button key={l.id} type="button" aria-pressed={on} onClick={() => prefs.toggleChatLabel(number, l.id)} className={`flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold transition-colors active:opacity-70 ${on ? "border-transparent text-white" : "border-line text-ink-2"}`} style={on ? { background: l.color } : undefined}>
                         <span className="h-2 w-2 rounded-full" style={{ background: on ? "#fff" : l.color }} aria-hidden />
                         {l.name}
                       </button>
@@ -266,20 +267,20 @@ export function ChatInfo({
             </div>
           </section>
 
-          <section className="mt-4 rounded-3xl border border-white/70 bg-white/70 px-4 py-1 dark:border-white/10 dark:bg-white/[0.04]" aria-label="Chat actions">
-            <button type="button" onClick={onExport} className={rowClass + " text-slate-800 dark:text-slate-100"}>
+          <section className="mt-3 rounded-2xl bg-surface px-4 py-1" aria-label="Chat actions">
+            <button type="button" onClick={onExport} className={rowClass + " text-ink"}>
               <DownloadIcon className="h-5 w-5" /> Export chat
             </button>
-            <button type="button" onClick={onCopyLink} className={rowClass + " text-slate-800 dark:text-slate-100"}>
+            <button type="button" onClick={onCopyLink} className={rowClass + " text-ink"}>
               <ShareIcon className="h-5 w-5" /> Copy chat link
             </button>
-            <button type="button" onClick={() => prefs.toggleBlock(number)} className={rowClass + " text-[#C0272D] dark:text-[#ff6b72]"}>
-              <BanIcon className="h-5 w-5" /> {prefs.isBlocked(number) ? "Unblock" : "Block"} {name ?? number}
+            <button type="button" onClick={() => prefs.toggleBlock(number)} className={rowClass + " text-brand-text"}>
+              <BanIcon className="h-5 w-5" /> {prefs.isBlocked(number) ? "Unblock" : "Block"} {name ?? prettyPhone(number)}
             </button>
-            <button type="button" onClick={onClearChat} className={rowClass + " text-[#C0272D] dark:text-[#ff6b72]"}>
+            <button type="button" onClick={onClearChat} className={rowClass + " text-brand-text"}>
               <ArchiveIcon className="h-5 w-5" /> Clear chat
             </button>
-            <button type="button" onClick={onDeleteChat} className={rowClass + " text-[#C0272D] dark:text-[#ff6b72]"}>
+            <button type="button" onClick={onDeleteChat} className={rowClass + " text-brand-text"}>
               <TrashIcon className="h-5 w-5" /> Delete chat
             </button>
           </section>

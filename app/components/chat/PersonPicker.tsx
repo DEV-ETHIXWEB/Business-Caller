@@ -1,5 +1,6 @@
 "use client";
 
+import { prettyPhone } from "@/lib/phone";
 import { useState } from "react";
 import { Avatar } from "../Avatar";
 import { SearchIcon } from "../icons";
@@ -50,11 +51,11 @@ export function PersonPicker({
       }
     >
       <div className="relative">
-        <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+        <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" />
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search people" aria-label="Search people" className={`${FIELD_CLASS} pl-9`} />
       </div>
       <div className="mt-2 space-y-0.5" role="list">
-        {list.length === 0 && <p className="py-6 text-center text-sm text-slate-500">No one found.</p>}
+        {list.length === 0 && <p className="py-6 text-center text-sm text-ink-3">No one found.</p>}
         {list.map((p) => {
           const on = picked.includes(p.number);
           return (
@@ -69,15 +70,15 @@ export function PersonPicker({
                   onClose();
                 } else setPicked((cur) => (cur.includes(p.number) ? cur.filter((n) => n !== p.number) : [...cur, p.number]));
               }}
-              className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left transition-colors hover:bg-slate-900/5 dark:hover:bg-white/10"
+              className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left transition-colors hover:bg-raised"
             >
               <Avatar label={p.name ?? p.number} size="md" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[0.9375rem] font-semibold text-slate-800 dark:text-slate-100">{p.name ?? p.number}</span>
-                {p.name && <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{p.number}</span>}
+                <span className="block truncate text-[0.9375rem] font-semibold text-ink">{p.name ?? prettyPhone(p.number)}</span>
+                {p.name && <span className="block truncate text-xs text-ink-3">{prettyPhone(p.number)}</span>}
               </span>
               {multiple && (
-                <span className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${on ? "border-[#C0272D] bg-[#C0272D] text-white" : "border-slate-300 dark:border-white/20"}`} aria-hidden>
+                <span className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${on ? "border-brand bg-brand text-white" : "border-ink-3"}`} aria-hidden>
                   {on && "✓"}
                 </span>
               )}

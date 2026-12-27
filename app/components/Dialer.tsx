@@ -9,7 +9,7 @@ import {
   startAuthentication,
   startRegistration,
 } from "@simplewebauthn/browser";
-import { isValidE164, normalizePhoneNumber, normalizeForLine, likelyMissingCountryCode } from "@/lib/phone";
+import { isValidE164, normalizePhoneNumber, normalizeForLine, likelyMissingCountryCode, prettyPhone } from "@/lib/phone";
 import { allNumbers, byName, contactMatches, findContactByNumber, nameForNumber, numberMatches, type Contact } from "@/lib/contacts";
 import { blockedToToggle } from "@/lib/blockedList";
 import { readWatermark, unreadUrgentCount, type Lead } from "@/lib/leads";
@@ -19,7 +19,7 @@ import type { PublicCredentialInfo } from "@/lib/webauthn";
 import { Avatar, PRESET_COUNT } from "./Avatar";
 import { MapPinIcon, ArrowDownRightIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpRightIcon, BackspaceIcon, CalendarIcon, CameraIcon, CheckSquareIcon, ShareIcon, TimerIcon, ChevronDownIcon, CloseIcon, CopyIcon, DotsIcon, FingerprintIcon, InfoIcon, PencilIcon, PinIcon, ReplyIcon, StarIcon, ForwardIcon, GearIcon, KeypadIcon, LockIcon, MergeIcon, MessageIcon, MicIcon, MicOffIcon, PauseIcon, PeopleIcon, PersonPlusIcon, PhoneIcon, PlusIcon, SearchIcon, SpeakerIcon, TrashIcon } from "./icons";
 import { SettingsPanel, type ProfileStatusValue } from "./SettingsPanel";
-import { applySettings, useSettings } from "@/lib/settings";
+import { applySettings, applyThemeColor, useSettings } from "@/lib/settings";
 import { currentPushState, deviceLabel, disablePush, enablePush, PushError, type PushState } from "@/lib/notifications";
 import { FOREVER, useChatPrefs } from "@/lib/chatPrefs";
 import { useSendQueue, type QueuedSend, type SendAttemptResult } from "@/lib/sendQueue";
@@ -31,7 +31,7 @@ import { ContactDetail } from "./screens/ContactDetail";
 import { LeadsView } from "./screens/LeadsView";
 import { LoadFailed } from "./LoadFailed";
 import { TabBoundary } from "./TabBoundary";
-import { ProgressiveRows, ROWS_PER_STEP } from "./ProgressiveRows";
+import { ProgressiveRows } from "./ProgressiveRows";
 import { StarredView } from "./chat/StarredView";
 import { ChatInfo } from "./chat/ChatInfo";
 import { MessageInfoDialog, type MessageInfo } from "./chat/MessageInfoDialog";
@@ -98,12 +98,6 @@ function loadLine(): string {
   } catch {
     return "";
   }
-}
-
-/** "+12064523433" -> "+1 (206) 452-3433"; anything else as it is. */
-function formatLine(line: string): string {
-  const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(line);
-  return m ? `+1 (${m[1]}) ${m[2]}-${m[3]}` : line;
 }
 
 function saveLine(line: string) {
@@ -216,24 +210,10 @@ function Logo() {
       width={400}
       height={60}
       priority
-      className="mx-auto h-6 w-auto dark:invert"
+      className="h-5 w-auto dark:invert"
     />
   );
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 // The profile picture with the person's mood status as a small badge, like a
 // status dot on a chat app avatar.
@@ -253,7 +233,7 @@ function AvatarWithStatus({
       <Avatar label={label} photoUrl={photoUrl} size={size} />
       {status?.emoji && (
         <span
-          className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[0.7rem] leading-none shadow-[0_2px_6px_rgba(15,23,42,0.3)] ring-1 ring-slate-900/10 dark:bg-[#26272c] dark:ring-white/10"
+          className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-surface text-[0.7rem] leading-none ring-2 ring-surface"
           aria-hidden
         >
           {status.emoji}
@@ -263,56 +243,43 @@ function AvatarWithStatus({
   );
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative flex min-h-viewport items-center justify-center overflow-hidden supports-[overflow:clip]:overflow-clip bg-gradient-to-br from-[#F7F2F1] via-white to-[#F5EFEE] px-4 py-8 dark:from-[#0c0d10] dark:via-[#120a0b] dark:to-black">
-      <div className="pointer-events-none absolute -left-24 -top-32 h-96 w-96 rounded-full bg-[#C0272D]/20 blur-[120px] dark:bg-[#C0272D]/25" />
-      <div className="pointer-events-none absolute -bottom-32 -right-24 h-96 w-96 rounded-full bg-[#C0272D]/10 blur-[120px] dark:bg-[#C0272D]/10" />
-      <div className="pointer-events-none absolute right-10 top-10 h-56 w-56 rounded-full bg-slate-400/10 blur-[100px] dark:bg-white/5" />
+    <div className="relative flex min-h-viewport items-center justify-center overflow-hidden supports-[overflow:clip]:overflow-clip bg-surface px-4 py-8">
       {children}
     </div>
   );
 }
 
 const CARD_CLASS =
-  "relative w-full max-w-sm rounded-[2rem] border border-white/70 bg-white/70 p-8 shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_25px_70px_-20px_rgba(192,39,45,0.15),0_15px_35px_-15px_rgba(15,23,42,0.2)] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/10 dark:bg-white/[0.04] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_25px_70px_-15px_rgba(192,39,45,0.25),0_20px_60px_-20px_rgba(0,0,0,0.8)]";
+  "relative w-full max-w-sm";
+
+// Anything that opens over the page and has to be dealt with.
+const DIALOG_CLASS = "relative w-full max-w-sm rounded-3xl bg-surface p-6 shadow-pop";
 
 const INPUT_CLASS =
-  "mt-1 w-full rounded-2xl border border-white/70 bg-white/60 px-4 py-2.5 text-slate-900 shadow-[inset_0_2px_6px_rgba(15,23,42,0.08)] outline-none backdrop-blur-sm transition placeholder:text-slate-400 focus:border-[#C0272D]/40 focus:bg-white/90 focus:ring-4 focus:ring-[#C0272D]/15 disabled:bg-slate-100/50 disabled:text-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-50 dark:shadow-[inset_0_2px_6px_rgba(0,0,0,0.4)] dark:placeholder:text-slate-500 dark:focus:bg-white/10 dark:focus:ring-[#C0272D]/20 dark:disabled:bg-white/[0.02] dark:disabled:text-slate-600";
+  "mt-1.5 rounded-xl px-3.5 py-3 w-full border border-transparent bg-field text-ink outline-none transition-colors placeholder:text-ink-3 focus:border-ink focus:bg-surface disabled:text-ink-3";
 
 const COMPACT_INPUT_CLASS =
-  "w-full rounded-xl border border-white/70 bg-white/60 px-3 py-2 text-sm text-slate-900 shadow-[inset_0_2px_6px_rgba(15,23,42,0.08)] outline-none backdrop-blur-sm transition placeholder:text-slate-400 focus:border-[#C0272D]/40 focus:bg-white/90 focus:ring-4 focus:ring-[#C0272D]/15 dark:border-white/10 dark:bg-white/5 dark:text-slate-50 dark:shadow-[inset_0_2px_6px_rgba(0,0,0,0.4)] dark:placeholder:text-slate-500 dark:focus:bg-white/10 dark:focus:ring-[#C0272D]/20";
+  "rounded-xl px-3 py-2.5 text-sm w-full border border-transparent bg-field text-ink outline-none transition-colors placeholder:text-ink-3 focus:border-ink focus:bg-surface";
 
 const SELECT_CLASS =
-  "w-full appearance-none rounded-xl border border-white/70 bg-white/60 py-2 pl-8 pr-7 text-[0.6875rem] font-medium text-slate-700 shadow-[inset_0_2px_4px_rgba(15,23,42,0.06)] outline-none backdrop-blur-sm transition focus:border-[#C0272D]/40 focus:ring-2 focus:ring-[#C0272D]/15 disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:shadow-[inset_0_2px_4px_rgba(0,0,0,0.3)]";
+  "w-full appearance-none rounded-xl border border-transparent bg-field py-2.5 pl-8 pr-7 text-xs font-medium text-ink outline-none transition-colors focus:border-ink disabled:opacity-50";
 
 const PRIMARY_BUTTON_CLASS =
-  "mt-6 w-full rounded-full bg-gradient-to-b from-slate-800 to-slate-950 py-3 font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.15),0_10px_25px_-8px_rgba(15,23,42,0.6),0_0_30px_-8px_rgba(192,39,45,0.35)] transition-all hover:brightness-110 active:scale-[0.98] active:shadow-[inset_0_2px_6px_rgba(0,0,0,0.4)] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 dark:from-white dark:to-slate-100 dark:text-slate-900 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_10px_25px_-8px_rgba(0,0,0,0.5),0_0_30px_-8px_rgba(192,39,45,0.4)]";
+  "mt-6 w-full rounded-xl bg-brand py-3.5 text-[0.9375rem] font-semibold text-white transition-colors hover:bg-brand-strong active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-50";
 
 const SMALL_BUTTON_CLASS =
-  "w-full rounded-full bg-gradient-to-b from-slate-800 to-slate-950 py-2 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.15),0_8px_18px_-8px_rgba(15,23,42,0.5)] transition-all hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:from-white dark:to-slate-100 dark:text-slate-900";
+  "w-full rounded-lg bg-ink py-2.5 text-[0.8125rem] font-semibold text-surface transition-opacity hover:opacity-90 active:opacity-80 disabled:cursor-not-allowed disabled:opacity-50";
 
 const KEYPAD_BUTTON_CLASS =
-  "mx-auto flex aspect-square w-16 max-w-full flex-col items-center justify-center gap-0.5 rounded-full border border-white/60 bg-white/50 font-medium text-slate-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_8px_16px_-8px_rgba(15,23,42,0.4),0_3px_6px_-3px_rgba(15,23,42,0.2)] backdrop-blur-sm transition-all duration-150 hover:bg-white/80 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_10px_18px_-8px_rgba(192,39,45,0.3),0_4px_8px_-3px_rgba(192,39,45,0.2)] active:scale-90 active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.2)] dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_8px_16px_-8px_rgba(0,0,0,0.7),0_3px_6px_-3px_rgba(0,0,0,0.5)] dark:hover:bg-white/10";
+  "mx-auto flex aspect-square w-[4.5rem] max-w-full flex-col items-center justify-center gap-0.5 rounded-full bg-raised text-ink transition-colors duration-100 hover:bg-line active:bg-line";
 
 function KeypadButton({ digit, letters, onClick }: { digit: string; letters: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className={KEYPAD_BUTTON_CLASS}>
-      <span className="text-lg leading-none">{digit}</span>
-      <span className="h-2.5 text-[0.5rem] font-semibold uppercase leading-none tracking-[0.15em] text-slate-400 dark:text-slate-500">
+      <span className="text-2xl leading-none">{digit}</span>
+      <span className="h-2.5 text-[0.5625rem] font-semibold uppercase leading-none tracking-[0.12em] text-ink-3">
         {letters}
       </span>
     </button>
@@ -320,38 +287,41 @@ function KeypadButton({ digit, letters, onClick }: { digit: string; letters: str
 }
 
 const CALL_ACTION_CIRCLE_CLASS =
-  "flex aspect-square w-14 max-w-full items-center justify-center rounded-full border border-white/60 bg-white/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_14px_26px_-10px_rgba(15,23,42,0.35),0_4px_10px_-4px_rgba(15,23,42,0.2)] backdrop-blur-sm transition-all hover:bg-white/80 active:scale-90 dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_14px_26px_-10px_rgba(0,0,0,0.6),0_4px_10px_-4px_rgba(0,0,0,0.4)] dark:hover:bg-white/10";
+  "flex aspect-square w-14 max-w-full items-center justify-center rounded-full bg-raised text-ink transition-colors hover:bg-line active:bg-line";
 
 const CALL_ACTION_CIRCLE_ACTIVE_CLASS =
-  "flex aspect-square w-14 max-w-full items-center justify-center rounded-full border border-[#C0272D]/30 bg-[#C0272D]/10 text-[#C0272D] shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_14px_26px_-10px_rgba(192,39,45,0.5),0_4px_10px_-4px_rgba(192,39,45,0.3)] backdrop-blur-sm transition-all active:scale-90 dark:border-[#C0272D]/40 dark:bg-[#C0272D]/15 dark:text-[#ff8087]";
+  "flex aspect-square w-14 max-w-full items-center justify-center rounded-full bg-ink text-surface transition-colors active:opacity-80";
 
 const CALL_BUTTON_CIRCLE_CLASS =
-  "mx-auto flex aspect-square w-16 max-w-full items-center justify-center rounded-full bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.5),0_20px_36px_-12px_rgba(16,185,129,0.7),0_6px_14px_-4px_rgba(16,185,129,0.4)] transition-all hover:brightness-105 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_24px_40px_-12px_rgba(16,185,129,0.75),0_8px_16px_-4px_rgba(16,185,129,0.45)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none";
+  "mx-auto flex aspect-square w-[4.5rem] max-w-full items-center justify-center rounded-full bg-go text-white transition-opacity hover:opacity-90 active:opacity-80 disabled:cursor-not-allowed disabled:opacity-40";
 
 const HANGUP_CIRCLE_CLASS =
-  "mx-auto flex aspect-square w-16 max-w-full items-center justify-center rounded-full bg-gradient-to-b from-[#e0555c] to-[#C0272D] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.5),0_20px_36px_-12px_rgba(192,39,45,0.7),0_6px_14px_-4px_rgba(192,39,45,0.4)] transition-all hover:brightness-105 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_24px_40px_-12px_rgba(192,39,45,0.75),0_8px_16px_-4px_rgba(192,39,45,0.45)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none";
+  "mx-auto flex aspect-square w-[4.5rem] max-w-full items-center justify-center rounded-full bg-brand text-white transition-colors hover:bg-brand-strong active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40";
 
 const HEADER_PILL_CLASS =
-  "flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-b from-[#e0555c] to-[#C0272D] pl-3 pr-3.5 text-xs font-semibold text-white shadow-[0_8px_18px_-8px_rgba(192,39,45,0.7)] transition-all active:scale-95";
+  "flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-brand pl-3 pr-3.5 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-brand-strong active:bg-brand-strong";
 
-// No backdrop-blur: there are up to three of these on every row, and each
-// blurred element costs a phone its own graphics layer.
+// Up to three of these sit on every row, so they stay bare icons until used.
 const MINI_ICON_BUTTON_CLASS =
-  "relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/60 before:absolute before:-inset-[5px] before:content-[''] lg:h-7 lg:w-7 bg-white/50 text-slate-500 shadow-[inset_0_1px_0_rgba(255,255,255,0.5)] transition-all hover:bg-white/80 active:scale-90 dark:border-white/10 dark:bg-white/5 dark:text-slate-400 dark:hover:bg-white/10";
+  "relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors before:absolute before:-inset-[5px] before:content-[''] hover:bg-raised hover:text-ink active:bg-raised";
 
 const ERROR_BANNER_CLASS =
-  "rounded-2xl border border-red-200/60 bg-red-50/80 px-3 py-2 text-sm text-red-700 backdrop-blur-sm dark:border-red-900/40 dark:bg-red-950/40 dark:text-red-300";
+  "rounded-xl bg-brand-soft px-3.5 py-3 text-sm text-brand-text";
 
-const COMPACT_ERROR_CLASS = "text-xs text-red-600 dark:text-red-400";
+const COMPACT_ERROR_CLASS = "text-xs text-brand-text";
 
 const NAV_RAIL_CLASS =
-  "hidden lg:flex lg:h-viewport lg:w-20 lg:shrink-0 lg:flex-col lg:items-center lg:gap-2 lg:border-r lg:border-white/50 lg:bg-white/60 lg:py-6 lg:backdrop-blur-2xl lg:backdrop-saturate-150 dark:lg:border-white/10 dark:lg:bg-white/[0.04]";
+  "hidden lg:flex lg:h-viewport lg:w-20 lg:shrink-0 lg:flex-col lg:items-center lg:gap-1 lg:border-r lg:border-line lg:bg-surface lg:py-6";
 
-const NAV_BUTTON_BASE_CLASS = "flex w-16 flex-col items-center gap-1 rounded-2xl px-2 py-2.5 text-[0.625rem] font-medium transition-all active:scale-95";
+// The current tab is marked by a short red bar on the edge the nav sits
+// against (top of the phone bar, left of the desktop rail) and full-strength
+// ink, so red is left free to mean something on the badges.
+const NAV_BUTTON_BASE_CLASS =
+  "relative flex min-w-0 flex-1 flex-col items-center gap-1 py-2 text-[0.6875rem] font-medium transition-colors lg:w-full lg:flex-none lg:py-3 before:absolute before:rounded-full before:content-[''] before:-top-2 before:h-[3px] before:w-7 lg:before:left-0 lg:before:top-1/2 lg:before:h-7 lg:before:w-[3px] lg:before:-translate-y-1/2";
 
-const NAV_BUTTON_ACTIVE_CLASS = `${NAV_BUTTON_BASE_CLASS} bg-gradient-to-b from-[#e0555c] to-[#C0272D] text-white shadow-[0_8px_20px_-8px_rgba(192,39,45,0.5)]`;
+const NAV_BUTTON_ACTIVE_CLASS = `${NAV_BUTTON_BASE_CLASS} font-semibold text-ink before:bg-brand`;
 
-const NAV_BUTTON_INACTIVE_CLASS = `${NAV_BUTTON_BASE_CLASS} text-slate-500 hover:bg-white/70 dark:text-slate-400 dark:hover:bg-white/10`;
+const NAV_BUTTON_INACTIVE_CLASS = `${NAV_BUTTON_BASE_CLASS} text-ink-3 hover:text-ink`;
 
 // A normal flex item at the end of the mobile column, not position:fixed -
 // a fixed element's "bottom: 0" is relative to the browser's own viewport,
@@ -362,7 +332,7 @@ const NAV_BUTTON_INACTIVE_CLASS = `${NAV_BUTTON_BASE_CLASS} text-slate-500 hover
 // is, by definition, flush with the bottom of whatever space is actually
 // available, on every device.
 const BOTTOM_BAR_CLASS =
-  "shrink-0 z-30 flex items-center justify-around border-t border-white/60 bg-white/85 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-2xl backdrop-saturate-150 lg:hidden dark:border-white/10 dark:bg-[#0c0d10]/90";
+  "shrink-0 z-30 flex items-center justify-around border-t border-line bg-surface px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 lg:hidden";
 
 // bottom-20 (5rem) clears the bottom tab bar's height on a device with no
 // home-indicator safe area, but the bar itself grows taller on one that has
@@ -371,26 +341,13 @@ const BOTTOM_BAR_CLASS =
 // now-taller bar. Adding the same inset keeps it clearing the bar on every
 // device, not just ones without a notch/home indicator.
 const FAB_CLASS =
-  "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-b from-[#e0555c] to-[#C0272D] text-white shadow-[0_15px_35px_-10px_rgba(192,39,45,0.6)] transition-all hover:brightness-110 active:scale-95 lg:bottom-8 lg:right-8";
+  "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-brand text-white shadow-pop transition-colors hover:bg-brand-strong active:opacity-70 lg:bottom-8 lg:right-8";
 
 const MAIN_PANEL_CLASS =
-  "flex h-full min-h-0 flex-1 flex-col rounded-[1.75rem] border border-white/70 bg-white/70 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_20px_50px_-20px_rgba(192,39,45,0.12),0_12px_28px_-15px_rgba(15,23,42,0.18)] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/10 dark:bg-white/[0.04] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_50px_-15px_rgba(192,39,45,0.2),0_15px_45px_-20px_rgba(0,0,0,0.8)]";
+  "flex h-full min-h-0 flex-1 flex-col px-4 lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-6";
 
 const LIST_ROW_CLASS =
-  "flex w-full items-center gap-3 rounded-2xl border border-white/50 bg-white/40 px-3 py-2.5 text-left transition-all hover:bg-white/70 active:scale-[0.99] dark:border-white/5 dark:bg-white/[0.03] dark:hover:bg-white/[0.08]";
-
-// Applied to each list row so they gently fade/slide in on mount, staggered
-// a little per row. "backwards" fill mode holds the 0%-keyframe opacity
-// during the delay, so a row doesn't flash visible before its turn.
-const ROW_ENTRANCE_CLASS = "animate-[slide-fade-in_0.3s_ease-out_backwards]";
-
-// Capped so a long list doesn't make the last rows wait ages to appear.
-function staggerStyle(index: number): React.CSSProperties {
-  // Rows added while scrolling are simply there - fading them in would show
-  // as gaps under a fast scroll.
-  if (index >= ROWS_PER_STEP) return { animation: "none" };
-  return { animationDelay: `${Math.min(index, 8) * 30}ms` };
-}
+  "flex w-full items-center gap-3 border-b border-line px-4 py-3 text-left transition-colors hover:bg-raised lg:px-6";
 
 // Until the microphone has been allowed, the browser hides device names and
 // the Voice SDK fills the gap with "Unknown Audio Input Device 1", which
@@ -603,8 +560,6 @@ function guessDeviceLabel(): string {
   return `${browser} on ${platform}`;
 }
 
-
-
 interface OutgoingMedia {
   dataUrl: string;
   kind: MediaKind;
@@ -783,11 +738,11 @@ function useVisualViewport(): { top: number; keyboardInset: number } | null {
 function deliveryLine(status: string): { text: string; tone: string } | null {
   switch (status) {
     case "delivered":
-      return { text: "Delivered", tone: "text-slate-400 dark:text-slate-500" };
+      return { text: "Delivered", tone: "text-ink-3" };
     case "sent":
       // Handed to the carrier, which has not said whether it arrived.
       // Common for some networks and most landlines.
-      return { text: "Sent", tone: "text-slate-400 dark:text-slate-500" };
+      return { text: "Sent", tone: "text-ink-3" };
     case "undelivered":
     case "failed":
     case "retrying":
@@ -800,7 +755,7 @@ function deliveryLine(status: string): { text: string; tone: string } | null {
     case "queued":
     case "accepted":
     case "sending":
-      return { text: "Sending…", tone: "text-slate-400 dark:text-slate-500" };
+      return { text: "Sending…", tone: "text-ink-3" };
     default:
       return null;
   }
@@ -808,8 +763,8 @@ function deliveryLine(status: string): { text: string; tone: string } | null {
 
 function TruncationNotice({ what }: { what: string }) {
   return (
-    <p className="px-2 py-3 text-center text-[0.6875rem] text-slate-400 dark:text-slate-500" role="status">
-      Showing the most recent {what}. Older ones are still on your number, just not listed here.
+    <p className="px-4 py-6 text-center text-xs text-ink-3">
+      That&apos;s as far back as this list goes. Older {what} are still saved on your number.
     </p>
   );
 }
@@ -1434,6 +1389,10 @@ export default function Dialer() {
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
+
+  // The script in app/layout.tsx puts the saved theme on the page before it
+  // appears, but the browser's own bars are coloured from here.
+  useEffect(() => applyThemeColor(settings.theme), [settings.theme]);
 
   // On "System", follow the device when it flips between light and dark.
   useEffect(() => {
@@ -3704,12 +3663,12 @@ export default function Dialer() {
 
   const callsTabBody = (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-wide text-slate-900 dark:text-white">Calls</h1>
-        {callLogLoading && <span className="text-[0.625rem] text-slate-400 dark:text-slate-500">syncing…</span>}
+      <div className="flex min-h-10 items-center justify-between gap-3">
+        <h1 className="title-wide text-[1.625rem] leading-tight text-ink">Calls</h1>
+        {callLogLoading && <span className="text-[0.8125rem] text-ink-3" role="status">Updating</span>}
       </div>
       <div className="relative mt-3">
-        <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+        <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" />
         <input
           value={callsSearch}
           onChange={(e) => setCallsSearch(e.target.value)}
@@ -3718,27 +3677,26 @@ export default function Dialer() {
           aria-label="Search calls"
         />
       </div>
-      <div className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pb-24 lg:pb-4">
+      <div className="-mx-4 mt-3 min-h-0 flex-1 overflow-y-auto border-t border-line pb-24 lg:-mx-6 lg:-mb-6 lg:rounded-b-3xl lg:pb-4">
         {!callLogLoading && callLogFailed && callLog.length === 0 && (
           <LoadFailed what="calls" onRetry={() => void fetchCallLog()} />
         )}
         {!callLogLoading && !(callLogFailed && callLog.length === 0) && filteredCalls.length === 0 && (
-          <p className="p-4 text-center text-sm text-slate-400 dark:text-slate-500">
+          <p className="p-4 text-center text-sm text-ink-3">
             {callLog.length === 0 ? "No calls yet. Tap the button below to make one." : "No calls match your search."}
           </p>
         )}
-        {callLogTruncated && !callsSearch.trim() && <TruncationNotice what="calls" />}
         <ProgressiveRows key={callsSearch} items={filteredCalls} rowKey={(entry) => entry.sid}>
-        {(entry, i) => {
+        {(entry) => {
           const name = nameForNumber(contacts, entry.with);
           const missed = MISSED_STATUSES.has(entry.status);
           return (
-            <div key={entry.sid} className={`${LIST_ROW_CLASS} ${ROW_ENTRANCE_CLASS}`} style={staggerStyle(i)}>
+            <div key={entry.sid} className={LIST_ROW_CLASS}>
               <button type="button" onClick={() => dialNumber(entry.with, { line: entry.line })} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                 <Avatar label={name ?? entry.with} size="lg" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[0.9375rem] font-semibold text-slate-800 dark:text-slate-100">{name ?? entry.with}</p>
-                  <p className={`flex items-center gap-1 truncate text-[0.8125rem] ${missed ? "text-[#C0272D] dark:text-[#ff6b72]" : "text-slate-500 dark:text-slate-400"}`}>
+                  <p className="truncate text-[0.9375rem] font-semibold text-ink tabular-nums">{name ?? prettyPhone(entry.with)}</p>
+                  <p className={`flex items-center gap-1 truncate text-[0.8125rem] ${missed ? "text-brand-text" : "text-ink-3"}`}>
                     {entry.direction === "inbound" ? (
                       <ArrowDownRightIcon className="h-3 w-3 shrink-0" />
                     ) : (
@@ -3750,14 +3708,14 @@ export default function Dialer() {
                       them, so each row says which one - and calling back
                       from it uses that same number. */}
                   {lines.length > 1 && entry.line && (
-                    <p className={`truncate text-[0.6875rem] tabular-nums ${entry.line === callerId ? "text-slate-400 dark:text-slate-500" : "font-medium text-[#C0272D] dark:text-[#ff6b72]"}`}>
-                      on {formatLine(entry.line)}
+                    <p className="truncate text-xs tabular-nums text-ink-3">
+                      on {prettyPhone(entry.line)}
                     </p>
                   )}
                 </div>
               </button>
               <div className="flex shrink-0 flex-col items-end gap-1.5">
-                <span className="text-[0.6875rem] text-slate-400 dark:text-slate-500">{relativeDay(entry.at)}</span>
+                <span className="text-[0.6875rem] text-ink-3">{relativeDay(entry.at)}</span>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
@@ -3768,7 +3726,7 @@ export default function Dialer() {
                       setActiveTab("texts");
                     }}
                     className={MINI_ICON_BUTTON_CLASS}
-                    aria-label={`Message ${name ?? entry.with}`}
+                    aria-label={`Message ${name ?? prettyPhone(entry.with)}`}
                   >
                     <MessageIcon className="h-3.5 w-3.5" />
                   </button>
@@ -3782,7 +3740,7 @@ export default function Dialer() {
                         setNamingError(null);
                       }}
                       className={MINI_ICON_BUTTON_CLASS}
-                      aria-label={`Save ${entry.with} to contacts`}
+                      aria-label={`Save ${prettyPhone(entry.with)} to contacts`}
                     >
                       <PersonPlusIcon className="h-3.5 w-3.5" />
                     </button>
@@ -3801,6 +3759,8 @@ export default function Dialer() {
           );
         }}
         </ProgressiveRows>
+        {/* After the list, where someone looking for an older call ends up. */}
+        {callLogTruncated && !callsSearch.trim() && <TruncationNotice what="calls" />}
       </div>
     </div>
   );
@@ -4202,7 +4162,7 @@ export default function Dialer() {
       className={
         isDesktop
           ? "flex h-full min-h-0 flex-1 flex-col"
-          : "fixed inset-0 z-40 flex flex-col overflow-hidden bg-gradient-to-br from-[#F7F2F1] via-white to-[#F5EFEE] animate-[chat-in_0.22s_ease-out] dark:from-[#0c0d10] dark:via-[#120a0b] dark:to-black"
+          : "fixed inset-0 z-40 flex flex-col overflow-hidden bg-surface animate-[chat-in_0.22s_ease-out]"
       }
       style={isDesktop ? undefined : { paddingTop: vv?.top ?? 0, paddingBottom: keyboardInset }}
       onDragOver={(e) => {
@@ -4222,28 +4182,28 @@ export default function Dialer() {
       }}
     >
       {dragging && (
-        <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-[#C0272D] bg-[#C0272D]/10 backdrop-blur-[2px]" role="status">
-          <p className="rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#C0272D] shadow-lg dark:bg-[#17181c] dark:text-[#ff6b72]">Drop files to send them</p>
+        <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-brand bg-brand-soft" role="status">
+          <p className="rounded-lg bg-surface px-5 py-2.5 text-sm font-semibold text-brand-text shadow-lg">Drop files to send them</p>
         </div>
       )}
       {selectedMessages.length ? (
-        <header className="flex shrink-0 items-center gap-0.5 border-b border-slate-900/5 pb-2 pl-1 pr-2 md:max-lg:px-[max(0.5rem,calc((100%-44rem)/2))] pt-[max(0.5rem,env(safe-area-inset-top))] dark:border-white/5 lg:pt-0 animate-[fade-in_0.15s_ease-out]">
-          <button type="button" onClick={() => { setSelectedSids([]); setSelMoreOpen(false); }} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-all active:scale-90 active:bg-slate-900/5 dark:text-slate-300 dark:active:bg-white/10" aria-label="Cancel selection">
+        <header className="flex shrink-0 items-center gap-0.5 border-b border-line pb-2 pl-1 pr-2 md:max-lg:px-[max(0.5rem,calc((100%-44rem)/2))] pt-[max(0.5rem,env(safe-area-inset-top))] lg:pt-0 animate-[fade-in_0.15s_ease-out]">
+          <button type="button" onClick={() => { setSelectedSids([]); setSelMoreOpen(false); }} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised" aria-label="Cancel selection">
             <CloseIcon className="h-5 w-5" />
           </button>
-          <p className="min-w-0 flex-1 truncate pl-1 text-base font-semibold text-slate-900 dark:text-white">{selectedMessages.length} selected</p>
+          <p className="min-w-0 flex-1 truncate pl-1 text-base font-semibold text-ink">{selectedMessages.length} selected</p>
           {selectedMessage && (
-            <button type="button" onClick={() => startReply(selectedMessage)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-all active:scale-90 active:bg-slate-900/5 dark:text-slate-300 dark:active:bg-white/10" aria-label="Reply">
+            <button type="button" onClick={() => startReply(selectedMessage)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised" aria-label="Reply">
               <ReplyIcon className="h-5 w-5" />
             </button>
           )}
-          <button type="button" onClick={toggleStarSelected} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-all active:scale-90 active:bg-slate-900/5 dark:text-slate-300 dark:active:bg-white/10" aria-label={selectedMessages.every((m) => chatPrefs.isStarred(m.sid)) ? "Unstar message" : "Star message"}>
+          <button type="button" onClick={toggleStarSelected} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised" aria-label={selectedMessages.every((m) => chatPrefs.isStarred(m.sid)) ? "Unstar message" : "Star message"}>
             <StarIcon filled={selectedMessages.every((m) => chatPrefs.isStarred(m.sid))} className="h-5 w-5" />
           </button>
           {selectedMessages.some((m) => textOf(m) || (m.media?.length && !m.sid.startsWith("pending-"))) && (
             <>
               {selectedMessages.some((m) => textOf(m)) && (
-              <button type="button" onClick={copySelected} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-all active:scale-90 active:bg-slate-900/5 dark:text-slate-300 dark:active:bg-white/10" aria-label="Copy message">
+              <button type="button" onClick={copySelected} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised" aria-label="Copy message">
                 <CopyIcon className="h-5 w-5" />
               </button>
               )}
@@ -4258,7 +4218,7 @@ export default function Dialer() {
                   );
                   setSelectedSids([]);
                 }}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-all active:scale-90 active:bg-slate-900/5 dark:text-slate-300 dark:active:bg-white/10"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised"
                 aria-label="Forward message"
               >
                 <ForwardIcon className="h-5 w-5" />
@@ -4271,14 +4231,14 @@ export default function Dialer() {
               playTap();
               setConfirmDelete(selectedMessages.map((m) => m.sid));
             }}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#C0272D] dark:text-[#ff6b72] transition-all active:scale-90 active:bg-[#C0272D]/10"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-brand-text transition-colors active:opacity-70 active:bg-brand-soft"
             aria-label="Delete message"
           >
             <TrashIcon className="h-5 w-5" />
           </button>
           {selectedMessage && (
             <div className="relative">
-              <button type="button" onClick={() => setSelMoreOpen((o) => !o)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-all active:scale-90 active:bg-slate-900/5 dark:text-slate-300 dark:active:bg-white/10" aria-label="More message actions" aria-haspopup="menu" aria-expanded={selMoreOpen}>
+              <button type="button" onClick={() => setSelMoreOpen((o) => !o)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised" aria-label="More message actions" aria-haspopup="menu" aria-expanded={selMoreOpen}>
                 <DotsIcon className="h-5 w-5" />
               </button>
               {selMoreOpen && (
@@ -4286,7 +4246,7 @@ export default function Dialer() {
                   role="menu"
                   aria-label="Message actions"
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute right-0 top-full z-30 mt-1 w-60 overflow-hidden rounded-2xl border border-white/70 bg-white p-1.5 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.4)] animate-[pop-in_0.15s_ease-out] dark:border-white/10 dark:bg-[#17181c]"
+                  className="absolute right-0 top-full z-30 mt-1 w-60 overflow-hidden rounded-2xl border border-line bg-surface p-1.5 shadow-pop animate-[pop-in_0.15s_ease-out]"
                 >
                   <div className="flex justify-between px-2 py-1.5" role="group" aria-label="React">
                     {["👍", "❤️", "😂", "😮", "😢", "🙏"].map((emoji) => (
@@ -4296,7 +4256,7 @@ export default function Dialer() {
                         onClick={() => reactToSelected(emoji)}
                         aria-label={`React ${emoji}`}
                         aria-pressed={chatPrefs.prefs.reactions[selectedMessage.sid] === emoji}
-                        className={`flex h-9 w-9 items-center justify-center rounded-full text-xl transition-transform active:scale-125 ${chatPrefs.prefs.reactions[selectedMessage.sid] === emoji ? "bg-[#C0272D]/15 ring-1 ring-[#C0272D]" : "hover:bg-slate-900/5 dark:hover:bg-white/10"}`}
+                        className={`flex h-9 w-9 items-center justify-center rounded-full text-xl transition-transform active:opacity-70 ${chatPrefs.prefs.reactions[selectedMessage.sid] === emoji ? "bg-brand-soft ring-1 ring-brand" : "hover:bg-raised"}`}
                       >
                         {emoji}
                       </button>
@@ -4315,7 +4275,7 @@ export default function Dialer() {
                         type="button"
                         role="menuitem"
                         onClick={() => { setSelMoreOpen(false); it.run(); }}
-                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-800 hover:bg-slate-900/5 dark:text-slate-100 dark:hover:bg-white/10"
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-raised"
                       >
                         {it.icon}
                         {it.label}
@@ -4327,7 +4287,7 @@ export default function Dialer() {
           )}
         </header>
       ) : chatSearchOpen ? (
-        <header className="flex shrink-0 items-center gap-1 border-b border-slate-900/5 pb-2 pl-1 pr-2 md:max-lg:px-[max(0.5rem,calc((100%-44rem)/2))] pt-[max(0.5rem,env(safe-area-inset-top))] dark:border-white/5 lg:pt-0 animate-[fade-in_0.15s_ease-out]">
+        <header className="flex shrink-0 items-center gap-1 border-b border-line pb-2 pl-1 pr-2 md:max-lg:px-[max(0.5rem,calc((100%-44rem)/2))] pt-[max(0.5rem,env(safe-area-inset-top))] lg:pt-0 animate-[fade-in_0.15s_ease-out]">
           <button
             type="button"
             onClick={() => {
@@ -4335,7 +4295,7 @@ export default function Dialer() {
               setChatQuery("");
               setChatMatchIdx(null);
             }}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-all active:scale-90 active:bg-slate-900/5 dark:text-slate-300 dark:active:bg-white/10"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised"
             aria-label="Close search"
           >
             <ArrowLeftIcon className="h-5 w-5" />
@@ -4352,50 +4312,50 @@ export default function Dialer() {
             }}
             placeholder="Search in this chat"
             aria-label="Search in this chat"
-            className="min-w-0 flex-1 rounded-full border border-slate-900/10 bg-white/80 px-4 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-[#C0272D]/40 dark:border-white/10 dark:bg-white/10 dark:text-slate-50"
+            className="min-w-0 flex-1 rounded-xl border border-transparent bg-field px-3.5 py-2 text-sm text-ink outline-none placeholder:text-ink-3 focus:border-ink"
           />
-          <span className="min-w-[3.25rem] text-center text-xs tabular-nums text-slate-500 dark:text-slate-400" aria-live="polite">
+          <span className="min-w-[3.25rem] text-center text-xs tabular-nums text-ink-3" aria-live="polite">
             {chatQuery.trim() ? (chatMatches.length ? `${currentMatchPosition + 1} of ${chatMatches.length}` : "0 found") : ""}
           </span>
-          <button type="button" onClick={() => { const el = dateInputRef.current; if (el) { try { el.showPicker(); } catch { el.focus(); el.click(); } } }} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-all active:scale-90 active:bg-slate-900/5 dark:text-slate-300 dark:active:bg-white/10" aria-label="Search by date">
+          <button type="button" onClick={() => { const el = dateInputRef.current; if (el) { try { el.showPicker(); } catch { el.focus(); el.click(); } } }} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised" aria-label="Search by date">
             <CalendarIcon className="h-5 w-5" />
           </button>
           <input ref={dateInputRef} type="date" tabIndex={-1} aria-hidden onChange={(e) => jumpToDate(e.target.value)} className="pointer-events-none absolute h-0 w-0 opacity-0" />
-          <button type="button" onClick={() => stepMatch(-1)} disabled={!chatMatches.length} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-all active:scale-90 active:bg-slate-900/5 dark:text-slate-300 dark:active:bg-white/10 disabled:opacity-30" aria-label="Previous match">
+          <button type="button" onClick={() => stepMatch(-1)} disabled={!chatMatches.length} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised disabled:opacity-30" aria-label="Previous match">
             <ChevronDownIcon className="h-5 w-5 rotate-180" />
           </button>
-          <button type="button" onClick={() => stepMatch(1)} disabled={!chatMatches.length} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-all active:scale-90 active:bg-slate-900/5 dark:text-slate-300 dark:active:bg-white/10 disabled:opacity-30" aria-label="Next match">
+          <button type="button" onClick={() => stepMatch(1)} disabled={!chatMatches.length} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised disabled:opacity-30" aria-label="Next match">
             <ChevronDownIcon className="h-5 w-5" />
           </button>
         </header>
       ) : (
-      <header className="flex shrink-0 items-center gap-1.5 border-b border-slate-900/5 pb-2 pl-1 pr-2 md:max-lg:px-[max(0.5rem,calc((100%-44rem)/2))] pt-[max(0.5rem,env(safe-area-inset-top))] dark:border-white/5 lg:pt-0">
+      <header className="flex shrink-0 items-center gap-1.5 border-b border-line pb-2 pl-1 pr-2 md:max-lg:px-[max(0.5rem,calc((100%-44rem)/2))] pt-[max(0.5rem,env(safe-area-inset-top))] lg:pt-0">
         <button
           type="button"
           onClick={closeChat}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-all active:scale-90 active:bg-slate-900/5 dark:text-slate-300 dark:active:bg-white/10 xl:hidden"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised xl:hidden"
           aria-label="Back to conversations"
         >
           <ArrowLeftIcon className="h-5 w-5" />
         </button>
-        <button type="button" onClick={() => setInfoOpen(true)} className="flex min-w-0 flex-1 items-center gap-1.5 rounded-xl text-left" aria-label={`Contact info for ${threadContactName ?? activeThread}`}>
+        <button type="button" onClick={() => setInfoOpen(true)} className="flex min-w-0 flex-1 items-center gap-1.5 rounded-xl text-left" aria-label={`Contact info for ${threadContactName ?? prettyPhone(activeThread)}`}>
           <Avatar label={threadContactName ?? activeThread} size="md" />
           <span className="min-w-0 flex-1 pl-1">
-            <span className="block truncate text-base font-semibold leading-tight text-slate-900 dark:text-white">
-              {threadContactName ?? activeThread}
+            <span className="block truncate text-base font-semibold leading-tight text-ink">
+              {threadContactName ?? prettyPhone(activeThread)}
             </span>
-            <span className="block truncate text-[0.6875rem] leading-tight text-slate-500 dark:text-slate-400">
-              {messagesLoading ? "syncing…" : chatPrefs.isMuted(activeThread) ? "Muted" : threadContactName ? activeThread : "Text message"}
+            <span className="block truncate text-[0.6875rem] leading-tight text-ink-3">
+              {messagesLoading ? "Updating" : chatPrefs.isMuted(activeThread) ? "Muted" : threadContactName ? prettyPhone(activeThread) : "Text message"}
             </span>
           </span>
         </button>
-        <button type="button" onClick={() => setChatSearchOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-all active:scale-90 active:bg-slate-900/5 dark:text-slate-300 dark:active:bg-white/10" aria-label="Search in chat">
+        <button type="button" onClick={() => setChatSearchOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised" aria-label="Search in chat">
           <SearchIcon className="h-5 w-5" />
         </button>
         <button
           type="button"
           onClick={() => dialNumber(activeThread)}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-all active:scale-90 active:bg-slate-900/5 dark:text-slate-300 dark:active:bg-white/10"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised"
           aria-label={`Call ${threadContactName ?? activeThread}`}
         >
           <PhoneIcon className="h-5 w-5" />
@@ -4404,7 +4364,7 @@ export default function Dialer() {
           <button
             type="button"
             onClick={() => setChatMenuOpen((open) => !open)}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-all active:scale-90 active:bg-slate-900/5 dark:text-slate-300 dark:active:bg-white/10"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised"
             aria-label="More options"
             aria-haspopup="menu"
             aria-expanded={chatMenuOpen}
@@ -4417,7 +4377,7 @@ export default function Dialer() {
               <div
                 role="menu"
                 aria-label="Chat options"
-                className="absolute right-0 top-full z-20 mt-1 max-h-[70vh] w-56 overflow-y-auto rounded-2xl border border-white/70 bg-white/95 p-1.5 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.4)] backdrop-blur-2xl animate-[pop-in_0.15s_ease-out] dark:border-white/10 dark:bg-[#17181c]/95"
+                className="absolute right-0 top-full z-20 mt-1 max-h-[70vh] w-56 overflow-y-auto rounded-2xl border border-line bg-surface p-1.5 shadow-pop animate-[pop-in_0.15s_ease-out]"
               >
                 {[
                   { key: "info", label: "Contact info", run: () => setInfoOpen(true) },
@@ -4440,7 +4400,7 @@ export default function Dialer() {
                       setChatMenuOpen(false);
                       it.run();
                     }}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium hover:bg-slate-900/5 dark:hover:bg-white/10 ${"danger" in it && it.danger ? "text-[#C0272D] dark:text-[#ff6b72]" : "text-slate-800 dark:text-slate-100"}`}
+                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium hover:bg-raised ${"danger" in it && it.danger ? "text-brand-text" : "text-ink"}`}
                   >
                     {it.label}
                   </button>
@@ -4453,12 +4413,12 @@ export default function Dialer() {
       )}
 
       {pinnedMessage && !selectedMessages.length && !chatSearchOpen && (
-        <div className="mx-2 mt-1 flex items-center gap-2 rounded-xl border border-slate-900/5 bg-white/70 py-1 pl-3 pr-1 dark:border-white/5 dark:bg-white/[0.05]" role="group" aria-label="Pinned message">
-          <PinIcon className="h-4 w-4 shrink-0 text-[#C0272D] dark:text-[#ff6b72]" />
-          <button type="button" onClick={() => flashMessage(pinnedMessage.sid)} className="min-w-0 flex-1 truncate py-1 text-left text-[0.8125rem] text-slate-700 dark:text-slate-200" aria-label="Go to pinned message">
+        <div className="mx-2 mt-1 flex items-center gap-2 rounded-xl border border-line bg-raised py-1 pl-3 pr-1" role="group" aria-label="Pinned message">
+          <PinIcon className="h-4 w-4 shrink-0 text-brand-text" />
+          <button type="button" onClick={() => flashMessage(pinnedMessage.sid)} className="min-w-0 flex-1 truncate py-1 text-left text-[0.8125rem] text-ink-2" aria-label="Go to pinned message">
             {pinnedMessage.body}
           </button>
-          <button type="button" onClick={() => activeThread && chatPrefs.setPinnedMessage(activeThread, null)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-500 active:scale-90 dark:text-slate-400" aria-label="Unpin message">
+          <button type="button" onClick={() => activeThread && chatPrefs.setPinnedMessage(activeThread, null)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-3 active:opacity-70" aria-label="Unpin message">
             <CloseIcon className="h-4 w-4" />
           </button>
         </div>
@@ -4473,12 +4433,12 @@ export default function Dialer() {
           setSelMoreOpen(false);
         }}
         onScroll={handleThreadScroll}
-        className="chat-wallpaper min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 md:max-lg:px-[max(0.75rem,calc((100%-44rem)/2))] lg:my-2 lg:rounded-2xl lg:border lg:border-white/40 lg:bg-white/20 dark:lg:border-white/5 dark:lg:bg-black/10"
+        className="chat-wallpaper min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 md:max-lg:px-[max(0.75rem,calc((100%-44rem)/2))] lg:my-2 lg:rounded-2xl lg:border lg:border-line"
       >
         <div ref={threadContentRef}>
         {chatMessages.length === 0 && !messagesLoading && (
           <div className="mt-8 flex justify-center px-4">
-            <p className="rounded-2xl bg-white/90 px-4 py-2 text-center text-xs leading-relaxed text-slate-500 shadow-[0_1px_2px_rgba(15,23,42,0.12)] dark:bg-white/10 dark:text-slate-300">
+            <p className="rounded-2xl bg-surface px-4 py-2 text-center text-xs leading-relaxed text-ink-3">
               No messages yet. Send the first one below - it goes out as a text message.
             </p>
           </div>
@@ -4497,7 +4457,7 @@ export default function Dialer() {
             <div key={m.sid} id={`msg-${m.sid}`} className={flashSid === m.sid ? "flash-message rounded-2xl" : undefined}>
               {showDay && (
                 <div className="my-3 flex justify-center">
-                  <span className="rounded-full bg-slate-900/5 px-3 py-1 text-[0.6875rem] font-medium text-slate-500 dark:bg-white/10 dark:text-slate-300">
+                  <span className="rounded-lg bg-raised px-3 py-1 text-[0.6875rem] font-medium text-ink-3">
                     {dayLabel(m.at)}
                   </span>
                 </div>
@@ -4549,7 +4509,7 @@ export default function Dialer() {
         <button
           type="button"
           onClick={jumpToLatest}
-          className="absolute bottom-3 right-4 flex h-10 w-10 items-center justify-center rounded-full border border-white/70 bg-white/95 text-slate-600 shadow-[0_8px_20px_-6px_rgba(15,23,42,0.35)] transition-all animate-[pop-in_0.18s_ease-out] active:scale-90 dark:border-white/10 dark:bg-[#1b1c20] dark:text-slate-200"
+          className="absolute bottom-3 right-4 flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-ink-2 shadow-pop transition-colors animate-[pop-in_0.18s_ease-out] active:opacity-70"
           aria-label="Jump to latest message"
         >
           <ChevronDownIcon className="h-5 w-5" />
@@ -4558,7 +4518,7 @@ export default function Dialer() {
       </div>
 
       {disappearAfter > 0 && (
-        <p className="mx-auto mb-1 flex shrink-0 items-center gap-1.5 rounded-full bg-slate-900/[0.06] px-3 py-1 text-[0.6875rem] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300" role="status">
+        <p className="mx-auto mb-1 flex shrink-0 items-center gap-1.5 rounded-lg bg-raised px-3 py-1 text-[0.6875rem] font-medium text-ink-2" role="status">
           <TimerIcon className="h-3.5 w-3.5" />
           Messages older than {disappearAfter >= 86400 * 30 ? `${Math.round(disappearAfter / 86400)} days` : disappearAfter >= 86400 * 2 ? `${Math.round(disappearAfter / 86400)} days` : "24 hours"} are deleted
         </p>
@@ -4569,14 +4529,14 @@ export default function Dialer() {
           drawn over the keyboard, not over the page, so holding the space
           open there is just a gap under the message box. */}
       <div
-        className={`shrink-0 border-t border-slate-900/5 px-2 md:max-lg:px-[max(0.5rem,calc((100%-44rem)/2))] pt-2 dark:border-white/5 lg:border-0 lg:px-0 lg:pb-0 ${
+        className={`shrink-0 border-t border-line px-2 md:max-lg:px-[max(0.5rem,calc((100%-44rem)/2))] pt-2 lg:border-0 lg:px-0 lg:pb-0 ${
           keyboardInset > 0 ? "pb-2" : "pb-[max(0.5rem,env(safe-area-inset-bottom))]"
         }`}
       >
         {chatPrefs.isBlocked(activeThread) ? (
-          <div className="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/[0.06] px-4 py-3 dark:bg-white/[0.08]" role="status">
-            <p className="text-sm text-slate-600 dark:text-slate-300">You blocked this number, so you cannot send messages to it.</p>
-            <button type="button" onClick={() => void handleToggleBlock(activeThread)} className="shrink-0 rounded-full bg-gradient-to-b from-[#e0555c] to-[#C0272D] px-4 py-2 text-xs font-semibold text-white active:scale-95">
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-raised px-4 py-3" role="status">
+            <p className="text-sm text-ink-2">You blocked this number, so you cannot send messages to it.</p>
+            <button type="button" onClick={() => void handleToggleBlock(activeThread)} className="shrink-0 rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white active:opacity-70">
               Unblock
             </button>
           </div>
@@ -4620,8 +4580,8 @@ export default function Dialer() {
 
   const textsListBody = (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="truncate text-xl font-semibold tracking-wide text-slate-900 dark:text-white">Texts</h1>
+      <div className="flex min-h-10 items-center justify-between gap-2">
+        <h1 className="title-wide truncate text-[1.625rem] leading-tight text-ink">Texts</h1>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
@@ -4640,7 +4600,7 @@ export default function Dialer() {
             <button
               type="button"
               onClick={() => setListMenuOpen((o) => !o)}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-slate-600 transition-all active:scale-90 active:bg-slate-900/5 dark:text-slate-300 dark:active:bg-white/10"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised"
               aria-label="Chat list options"
               aria-haspopup="menu"
               aria-expanded={listMenuOpen}
@@ -4653,7 +4613,7 @@ export default function Dialer() {
                 <div
                   role="menu"
                   aria-label="Chat list options"
-                  className="absolute right-0 top-full z-20 mt-1 w-56 overflow-hidden rounded-2xl border border-white/70 bg-white p-1.5 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.4)] animate-[pop-in_0.15s_ease-out] dark:border-white/10 dark:bg-[#17181c]"
+                  className="absolute right-0 top-full z-20 mt-1 w-56 overflow-hidden rounded-2xl border border-line bg-surface p-1.5 shadow-pop animate-[pop-in_0.15s_ease-out]"
                 >
                   {[
                     { key: "starred", label: "Starred messages", icon: <StarIcon className="h-[1.125rem] w-[1.125rem]" />, run: () => setStarredOpen(true) },
@@ -4671,7 +4631,7 @@ export default function Dialer() {
                         setListMenuOpen(false);
                         it.run();
                       }}
-                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-800 hover:bg-slate-900/5 dark:text-slate-100 dark:hover:bg-white/10"
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-raised"
                     >
                       {it.icon}
                       {it.label}
@@ -4696,19 +4656,19 @@ export default function Dialer() {
                   setMessageTo(e.target.value);
                   setSmsError(null);
                 }}
-                placeholder="New message: +1 555 123 4567"
+                placeholder="Number to text"
                 className={`flex-1 ${COMPACT_INPUT_CLASS}`}
                 aria-label="Message recipient"
               />
-              <button type="submit" className={MINI_ICON_BUTTON_CLASS} aria-label="Open conversation">
-                <ArrowRightIcon className="h-3.5 w-3.5" />
+              <button type="submit" className="flex w-12 shrink-0 items-center justify-center rounded-xl bg-ink text-surface transition-opacity hover:opacity-90 active:opacity-80" aria-label="Open conversation">
+                <ArrowRightIcon className="h-4 w-4" />
               </button>
             </div>
             {smsError && <p className={`mt-1.5 ${COMPACT_ERROR_CLASS}`}>{smsError}</p>}
           </form>
           )}
           <div className="relative mt-3">
-            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" />
             <input
               value={textsSearch}
               onChange={(e) => {
@@ -4732,7 +4692,7 @@ export default function Dialer() {
             <button
               type="button"
               onClick={() => setShowLockedChats(false)}
-              className="mt-3 flex items-center gap-2 self-start rounded-full bg-slate-900/[0.06] px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition-all active:scale-95 dark:bg-white/10 dark:text-slate-200"
+              className="mt-3 flex items-center gap-2 self-start rounded-lg bg-raised px-3.5 py-1.5 text-xs font-semibold text-ink-2 transition-colors active:opacity-70"
               aria-label="Exit locked chats"
             >
               <LockIcon className="h-3.5 w-3.5" />
@@ -4759,8 +4719,8 @@ export default function Dialer() {
             onSelectModeChange={setSelectChatsMode}
             onToast={setToast}
             showLocked={showLockedChats}
+            footer={conversationsTruncated && !textsSearch.trim() ? <TruncationNotice what="conversations" /> : null}
           />
-          {conversationsTruncated && !textsSearch.trim() && <TruncationNotice what="conversations" />}
     </div>
   );
 
@@ -4770,23 +4730,20 @@ export default function Dialer() {
   // list stays on the left and the open chat (or a welcome) fills the right.
   const chatEmptyPane = (
     <div className="flex h-full flex-col items-center justify-center px-8 text-center">
-      <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-b from-[#e0555c] to-[#C0272D] text-white shadow-[0_20px_40px_-14px_rgba(192,39,45,0.6)]">
-        <MessageIcon className="h-11 w-11" />
-      </div>
-      <h2 className="text-2xl font-semibold tracking-wide text-slate-900 dark:text-white">Business Caller for Web</h2>
-      <p className="mt-2 max-w-sm text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-        Send and receive texts, photos and voice notes from your business number, right from your computer. Pick a chat on the left to start.
+      <h2 className="title-wide text-xl text-ink">Pick a chat to read it here</h2>
+      <p className="mt-2 max-w-sm text-sm leading-relaxed text-ink-3">
+        Texts, photos and voice notes to and from your business number all show up in the list on the left.
       </p>
-      <p className="mt-10 flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
+      <p className="mt-10 flex items-center gap-1.5 text-xs text-ink-3">
         <LockIcon className="h-3.5 w-3.5" />
-        Messages are sent as SMS or MMS from {callerId}
+        Messages are sent as SMS or MMS from {prettyPhone(callerId)}
       </p>
     </div>
   );
 
   const textsTabBody = wideLayout ? (
     <div className="flex h-full min-h-0">
-      <div className="flex w-[22rem] shrink-0 flex-col border-r border-slate-900/5 pr-5 dark:border-white/5">{textsListBody}</div>
+      <div className="flex w-[22rem] shrink-0 flex-col border-r border-line pr-5">{textsListBody}</div>
       <div className="min-w-0 flex-1 pl-5">{activeThread ? chatView : chatEmptyPane}</div>
     </div>
   ) : activeThread && isDesktop ? (
@@ -4797,10 +4754,10 @@ export default function Dialer() {
 
   const contactsTabBody = (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold tracking-wide text-slate-900 dark:text-white">Contacts</h1>
+      <div className="flex min-h-10 items-center justify-between gap-2">
+        <h1 className="title-wide text-[1.625rem] leading-tight text-ink">Contacts</h1>
         <div className="flex items-center gap-2">
-          {contactsLoading && <span className="text-[0.625rem] text-slate-400 dark:text-slate-500">syncing…</span>}
+          {contactsLoading && <span className="text-[0.8125rem] text-ink-3" role="status">Updating</span>}
           <button
             type="button"
             onClick={() => {
@@ -4842,7 +4799,7 @@ export default function Dialer() {
         </form>
       )}
       <div className="relative mt-3">
-        <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+        <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" />
         <input
           value={contactsSearch}
           onChange={(e) => setContactsSearch(e.target.value)}
@@ -4852,15 +4809,15 @@ export default function Dialer() {
         />
       </div>
 
-      <div className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pb-24 lg:pb-4">
+      <div className="-mx-4 mt-3 min-h-0 flex-1 overflow-y-auto border-t border-line pb-24 lg:-mx-6 lg:-mb-6 lg:rounded-b-3xl lg:pb-4">
         {filteredContacts.length === 0 && !contactsLoading && (
-          <p className="p-4 text-center text-sm text-slate-400 dark:text-slate-500">
+          <p className="p-4 text-center text-sm text-ink-3">
             {contacts.length === 0 ? "No saved contacts yet." : "No contacts match your search."}
           </p>
         )}
         <ProgressiveRows key={contactsSearch} items={filteredContacts} rowKey={(c) => c.id}>
-        {(c, i) => (
-          <div key={c.id} className={`${LIST_ROW_CLASS} ${ROW_ENTRANCE_CLASS}`} style={staggerStyle(i)}>
+        {(c) => (
+          <div key={c.id} className={LIST_ROW_CLASS}>
             <button
               type="button"
               onClick={() => {
@@ -4872,9 +4829,9 @@ export default function Dialer() {
             >
               <Avatar label={c.name} size="lg" />
               <div className="min-w-0">
-                <p className="truncate text-[0.9375rem] font-semibold text-slate-800 dark:text-slate-100">{c.name}</p>
-                <p className="mt-0.5 truncate text-[0.8125rem] text-slate-500 dark:text-slate-400">
-                  {c.company ? `${c.company} · ${c.number}` : c.number}
+                <p className="truncate text-[0.9375rem] font-semibold text-ink">{c.name}</p>
+                <p className="mt-0.5 truncate text-[0.8125rem] text-ink-3">
+                  {c.company ? `${c.company} · ${prettyPhone(c.number)}` : prettyPhone(c.number)}
                 </p>
               </div>
             </button>
@@ -4924,7 +4881,7 @@ export default function Dialer() {
       <Shell>
         <div className={CARD_CLASS}>
           <Logo />
-          <p className="mt-4 text-center text-sm text-slate-400 dark:text-slate-500">Loading…</p>
+          <p className="mt-4 text-center text-sm text-ink-3">Loading…</p>
         </div>
       </Shell>
     );
@@ -4935,14 +4892,10 @@ export default function Dialer() {
       <Shell>
         <form onSubmit={handleUnlock} className={CARD_CLASS}>
           <Logo />
-          <h1 className="mt-4 text-center text-lg font-semibold tracking-wide text-slate-900 dark:text-white">
-            BUSINESS <span className="text-[#C0272D]">CALLER</span>
-          </h1>
-          <p className="mt-1 text-center text-sm text-slate-500 dark:text-slate-400">
-            Sign in to continue
-          </p>
+          <h1 className="title-wide mt-10 text-[1.75rem] leading-tight text-ink">Business Caller</h1>
+          <p className="mt-1 text-[0.9375rem] text-ink-3">Sign in to make calls and answer texts.</p>
 
-          <label htmlFor="username" className="mt-6 block text-sm font-medium text-slate-700 dark:text-slate-300">
+          <label htmlFor="username" className="mt-6 block text-sm font-medium text-ink-2">
             Username
           </label>
           <input
@@ -4968,20 +4921,20 @@ export default function Dialer() {
                 type="button"
                 onClick={handleBiometricUnlock}
                 disabled={biometricBusy || !usernameInput.trim()}
-                className={`${PRIMARY_BUTTON_CLASS} mt-4 flex items-center justify-center gap-2`}
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-ink py-3.5 text-[0.9375rem] font-semibold text-surface transition-opacity hover:opacity-90 active:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <FingerprintIcon className="h-4 w-4" />
-                {biometricBusy ? "Verifying…" : "Unlock with Face ID / Touch ID"}
+                {biometricBusy ? "Checking…" : "Sign in with Face ID or Touch ID"}
               </button>
-              <div className="my-4 flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500">
-                <div className="h-px flex-1 bg-slate-900/10 dark:bg-white/10" />
+              <div className="my-4 flex items-center gap-3 text-xs text-ink-3">
+                <div className="h-px flex-1 bg-line" />
                 or enter your password
-                <div className="h-px flex-1 bg-slate-900/10 dark:bg-white/10" />
+                <div className="h-px flex-1 bg-line" />
               </div>
             </>
           )}
 
-          <label htmlFor="password" className={biometricSupported ? "block text-sm font-medium text-slate-700 dark:text-slate-300" : "mt-4 block text-sm font-medium text-slate-700 dark:text-slate-300"}>
+          <label htmlFor="password" className={biometricSupported ? "block text-sm font-medium text-ink-2" : "mt-4 block text-sm font-medium text-ink-2"}>
             Password
           </label>
           <input
@@ -4998,7 +4951,7 @@ export default function Dialer() {
           {lockError && <p className={`mt-3 ${ERROR_BANNER_CLASS}`}>{lockError}</p>}
 
           <button type="submit" disabled={unlocking} className={PRIMARY_BUTTON_CLASS}>
-            {unlocking ? "Unlocking…" : "Unlock"}
+            {unlocking ? "Signing in…" : "Sign in"}
           </button>
         </form>
       </Shell>
@@ -5040,7 +4993,7 @@ export default function Dialer() {
       <>
         {closable && ready && (
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold tracking-wide text-slate-900 dark:text-white">New call</h2>
+            <h2 className="title-wide text-[1.625rem] leading-tight text-ink">New call</h2>
             <button
               type="button"
               onClick={() => {
@@ -5049,10 +5002,10 @@ export default function Dialer() {
                 setCallError(null);
                 setPhoneError(null);
               }}
-              className={MINI_ICON_BUTTON_CLASS}
+              className="-mr-2 flex h-10 w-10 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-raised active:bg-raised"
               aria-label="Close"
             >
-              <CloseIcon className="h-3.5 w-3.5" />
+              <CloseIcon className="h-5 w-5" />
             </button>
           </div>
         )}
@@ -5066,11 +5019,10 @@ export default function Dialer() {
           // page reloads onto the new number so calls, texts, history and
           // badges all start clean for it rather than mixing two lines.
           <label
-            className={`${closable ? "mt-1.5" : ""} relative inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/60 bg-white/50 py-1 pl-2.5 pr-2 text-xs font-medium text-slate-500 backdrop-blur-sm focus-within:ring-2 focus-within:ring-[#C0272D]/40 dark:border-white/10 dark:bg-white/5 dark:text-slate-400`}
+            className={`${closable ? "mt-1.5" : ""} relative inline-flex min-h-9 cursor-pointer items-center gap-1.5 self-start rounded-lg bg-raised py-1.5 pl-3 pr-2 text-[0.8125rem] text-ink-3 focus-within:ring-2 focus-within:ring-ink`}
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-[#C0272D]" />
             Calling from
-            <span className="font-semibold tabular-nums text-slate-700 dark:text-slate-200">{formatLine(callerId) || "…"}</span>
+            <span className="font-semibold tabular-nums text-ink-2">{prettyPhone(callerId) || "…"}</span>
             <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" className="h-3.5 w-3.5">
               <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
             </svg>
@@ -5082,7 +5034,7 @@ export default function Dialer() {
             >
               {lines.map((l) => (
                 <option key={l} value={l}>
-                  {formatLine(l)}
+                  {prettyPhone(l)}
                 </option>
               ))}
             </select>
@@ -5090,74 +5042,9 @@ export default function Dialer() {
         )}
         {ready && lines.length <= 1 && (
           <p
-            className={`${closable ? "mt-1.5" : ""} inline-flex items-center gap-1.5 rounded-full border border-white/60 bg-white/50 px-2.5 py-1 text-xs font-medium text-slate-500 backdrop-blur-sm dark:border-white/10 dark:bg-white/5 dark:text-slate-400`}
+            className={`${closable ? "mt-1.5" : ""} text-[0.8125rem] text-ink-3`}
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-[#C0272D]" />
-            Calling from {callerId || "…"}
-          </p>
-        )}
-
-        {/* Mic/speaker pickers - shown at all times, including mid-call, so
-            switching from the earpiece/speaker to a Bluetooth headset (or
-            back) doesn't require hanging up first. */}
-        <div className={`mt-4 grid gap-2 ${outputSelectionSupported ? "grid-cols-1 min-[400px]:grid-cols-2" : "grid-cols-1"}`}>
-          <div className="relative">
-            <MicIcon className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-            <select
-              aria-label="Microphone"
-              value={selectedInputId}
-              onChange={(e) => handleInputDeviceChange(e.target.value)}
-              disabled={inputDevices.length === 0}
-              className={SELECT_CLASS}
-            >
-              {inputDevices.length === 0 && <option>Default microphone</option>}
-              {inputDevices.map((d) => (
-                <option key={d.deviceId} value={d.deviceId}>
-                  {audioDeviceName(d, "Microphone", inputDevices.length)}
-                </option>
-              ))}
-            </select>
-            <ChevronDownIcon className="pointer-events-none absolute right-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-          </div>
-
-          {outputSelectionSupported && (
-            <div className="relative">
-              <SpeakerIcon className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-              <select
-                aria-label="Speaker"
-                value={selectedOutputId}
-                onChange={(e) => handleOutputDeviceChange(e.target.value)}
-                disabled={outputDevices.length === 0}
-                className={SELECT_CLASS}
-              >
-                {outputDevices.length === 0 && <option>Default speaker</option>}
-                {outputDevices.map((d) => (
-                  <option key={d.deviceId} value={d.deviceId}>
-                    {audioDeviceName(d, "Speaker", outputDevices.length)}
-                  </option>
-                ))}
-              </select>
-              <ChevronDownIcon className="pointer-events-none absolute right-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-            </div>
-          )}
-        </div>
-
-        {audioRouteError && <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-300">{audioRouteError}</p>}
-
-        {/* On a phone the browser decides where call audio goes, and it
-            always picks the loudspeaker. A web page cannot move it to the
-            earpiece - that needs the operating system, which only a native
-            app can ask.
-            Shown on every phone, not only where the picker is missing:
-            Android reports output selection as supported, offers the
-            choice, and still will not move a call to the earpiece. That is
-            the case this note exists for - someone tapping a control that
-            was never going to work and assuming the app is broken. */}
-        {isPhoneBrowser && (
-          <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-            Calls play through the loudspeaker. Phone browsers don&apos;t let a web app switch to the earpiece, so that is
-            the one thing this can&apos;t change. Headphones or Bluetooth take over automatically if you&apos;d rather not
-            use the speaker.
+            Calling from {prettyPhone(callerId) || "…"}
           </p>
         )}
 
@@ -5171,13 +5058,13 @@ export default function Dialer() {
                 setPhoneNumber(e.target.value);
                 setPhoneError(null);
               }}
-              className={`${INPUT_CLASS} mt-0 text-center text-lg tracking-wide`}
-              placeholder="+1 555 123 4567"
+              className="dial-number w-full bg-transparent py-1 text-center font-medium tabular-nums text-ink caret-brand outline-none placeholder:font-normal placeholder:text-ink-3"
+              placeholder="Enter a number"
               aria-label="Phone number"
             />
-            {phoneError && <p className="mt-1.5 text-sm text-red-600 dark:text-red-400">{phoneError}</p>}
+            {phoneError && <p className="mt-1.5 text-sm text-brand-text">{phoneError}</p>}
             {dialSuggestion && dialSuggestion.typed === normalizePhoneNumber(phoneNumber) && (
-              <div className="mt-2 rounded-2xl border border-amber-200/60 bg-amber-50/80 px-3 py-2.5 text-sm text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/40 dark:text-amber-200">
+              <div className="mt-2 rounded-xl bg-raised px-3.5 py-3 text-sm text-ink">
                 <p>
                   {dialSuggestion.typed} is missing the US country code, so it would dial abroad. Did you mean{" "}
                   <strong>{dialSuggestion.suggested}</strong>?
@@ -5186,14 +5073,14 @@ export default function Dialer() {
                   <button
                     type="button"
                     onClick={() => void dialNumber(dialSuggestion.suggested, { line: dialSuggestion.line })}
-                    className="rounded-full bg-gradient-to-b from-[#e0555c] to-[#C0272D] px-3.5 py-1.5 text-xs font-semibold text-white active:scale-95"
+                    className="rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white active:opacity-70"
                   >
                     Call {dialSuggestion.suggested}
                   </button>
                   <button
                     type="button"
                     onClick={() => void dialNumber(dialSuggestion.typed, { asTyped: true, line: dialSuggestion.line })}
-                    className="rounded-full px-3 py-1.5 text-xs font-medium text-amber-900 underline-offset-2 hover:underline dark:text-amber-200"
+                    className="rounded-lg px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-line"
                   >
                     Call as typed
                   </button>
@@ -5204,19 +5091,19 @@ export default function Dialer() {
             {/* Live contact match, echoing a "suggestion" row - shows who
                 this number belongs to before the call is even placed. */}
             {overlayName && (
-              <div className="mt-2 flex items-center gap-2 rounded-xl border border-white/50 bg-white/40 px-2.5 py-1.5 dark:border-white/5 dark:bg-white/[0.03]">
+              <div className="mt-1 flex items-center justify-center gap-2">
                 <Avatar label={overlayName} size="sm" />
-                <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{overlayName}</span>
+                <span className="text-sm font-medium text-ink-2">{overlayName}</span>
               </div>
             )}
 
-            <div className="mt-4 grid grid-cols-3 gap-x-2 gap-y-3">
+            <div className="mx-auto mt-5 grid max-w-[19rem] grid-cols-3 gap-x-2 gap-y-3">
               {KEYPAD_DIGITS.map(({ digit, letters }) => (
                 <KeypadButton key={digit} digit={digit} letters={letters} onClick={() => handleDialPadDigit(digit)} />
               ))}
             </div>
 
-            <div className="mt-6 grid grid-cols-3 items-center">
+            <div className="mx-auto mt-4 grid max-w-[19rem] grid-cols-3 items-center">
               <div />
               <button type="submit" disabled={!canCall} className={CALL_BUTTON_CIRCLE_CLASS} aria-label="Call">
                 <PhoneIcon className="h-6 w-6" />
@@ -5225,7 +5112,7 @@ export default function Dialer() {
                 type="button"
                 onClick={handleBackspace}
                 disabled={!phoneNumber}
-                className={`${CALL_ACTION_CIRCLE_CLASS} mx-auto disabled:cursor-not-allowed disabled:opacity-30`}
+                className="mx-auto flex h-14 w-14 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-raised active:bg-raised disabled:invisible"
                 aria-label="Delete last digit"
               >
                 <BackspaceIcon className="h-5 w-5" />
@@ -5236,23 +5123,19 @@ export default function Dialer() {
           <>
             <div className="mt-5 flex flex-col items-center text-center">
               <Avatar label={overlayName ?? phoneNumber} size="xl" />
-              <h2 className="mt-3 text-xl font-semibold tracking-wide text-slate-900 dark:text-white">
-                {overlayName ?? phoneNumber}
+              <h2 className="title-wide mt-4 text-2xl text-ink">
+                {overlayName ?? prettyPhone(normalizePhoneNumber(phoneNumber))}
               </h2>
               {/* The number is always on screen, even for a saved contact,
                   so there is never any doubt about who is being called. */}
               {overlayName && (
-                <p className="mt-0.5 text-sm tabular-nums text-slate-500 dark:text-slate-400">{phoneNumber}</p>
+                <p className="mt-0.5 text-sm tabular-nums text-ink-3">{prettyPhone(normalizePhoneNumber(phoneNumber))}</p>
               )}
-              <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">on {callLine || callerId || "your line"}</p>
-              <p className="mt-1.5 flex items-center gap-1.5 text-sm font-medium text-slate-500 dark:text-slate-400">
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    callStatus === "in-call"
-                      ? "bg-emerald-500 shadow-[0_0_8px_2px_rgba(16,185,129,0.6)]"
-                      : "animate-pulse bg-amber-500 shadow-[0_0_8px_2px_rgba(245,158,11,0.5)]"
-                  }`}
-                />
+              <p className="mt-0.5 text-xs text-ink-3">on {prettyPhone(callLine || callerId) || "your line"}</p>
+              <p
+                className={`mt-2 text-[0.9375rem] font-semibold tabular-nums ${callStatus === "in-call" && micPermission !== "denied" ? "text-go-text" : "text-ink-2"}`}
+                role="status"
+              >
                 {statusLabel}
               </p>
             </div>
@@ -5268,7 +5151,7 @@ export default function Dialer() {
                   >
                     <MicOffIcon className="h-5 w-5" />
                   </button>
-                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                  <span className="text-xs font-medium text-ink-2">
                     {muted ? "Muted" : "Mute"}
                   </span>
                 </div>
@@ -5284,7 +5167,7 @@ export default function Dialer() {
                   >
                     <KeypadIcon className="h-5 w-5" />
                   </button>
-                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Keypad</span>
+                  <span className="text-xs font-medium text-ink-2">Keypad</span>
                 </div>
 
                 {/* A single generic Hold only makes sense while there's at
@@ -5304,7 +5187,7 @@ export default function Dialer() {
                     >
                       <PauseIcon className="h-5 w-5" />
                     </button>
-                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                    <span className="text-xs font-medium text-ink-2">
                       {conferenceParticipants[0]?.onHold ? "On hold" : "Hold"}
                     </span>
                   </div>
@@ -5324,7 +5207,7 @@ export default function Dialer() {
                     >
                       <PersonPlusIcon className="h-5 w-5" />
                     </button>
-                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Add call</span>
+                    <span className="text-xs font-medium text-ink-2">Add call</span>
                   </div>
                 )}
 
@@ -5339,7 +5222,7 @@ export default function Dialer() {
                     >
                       <MergeIcon className="h-5 w-5" />
                     </button>
-                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Merge</span>
+                    <span className="text-xs font-medium text-ink-2">Merge</span>
                   </div>
                 )}
               </div>
@@ -5370,17 +5253,17 @@ export default function Dialer() {
                   return (
                     <div
                       key={p.callSid}
-                      className="flex items-center gap-2 rounded-xl border border-white/50 bg-white/40 px-2.5 py-1.5 dark:border-white/5 dark:bg-white/[0.03]"
+                      className="flex items-center gap-2 rounded-xl border border-line bg-raised px-2.5 py-1.5"
                     >
                       <Avatar label={name ?? p.number} size="sm" />
-                      <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-700 dark:text-slate-200">
-                        {name ?? p.number}
+                      <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink-2">
+                        {name ?? prettyPhone(p.number)}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleToggleHold(p.callSid, !p.onHold)}
                         disabled={callActionBusy}
-                        className="shrink-0 text-[0.6875rem] font-semibold uppercase tracking-wide text-slate-500 hover:text-[#C0272D] disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-400"
+                        className="shrink-0 text-xs font-semibold text-ink-3 hover:text-brand-text disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {p.onHold ? "Resume" : "Hold"}
                       </button>
@@ -5413,7 +5296,7 @@ export default function Dialer() {
         )}
 
         {ready && micForgotten && (
-          <p className="mt-4 rounded-2xl border border-slate-200/70 bg-white/70 px-3 py-2 text-xs leading-relaxed text-slate-600 backdrop-blur-sm dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
+          <p className="mt-4 rounded-xl bg-raised px-3.5 py-3 text-[0.8125rem] leading-relaxed text-ink-2">
             Tired of being asked for the microphone? When your browser asks, choose{" "}
             <strong>Allow on every visit</strong> (Chrome, Edge) rather than &ldquo;Allow this time&rdquo;. In Safari, open{" "}
             <strong>Settings for this website</strong> and set Microphone to <strong>Allow</strong>. Adding the dialer to your
@@ -5422,27 +5305,87 @@ export default function Dialer() {
         )}
 
         {ready && micPermission === "denied" && (
-          <p className="mt-4 rounded-2xl border border-amber-200/60 bg-amber-50/80 px-3 py-2 text-sm text-amber-800 backdrop-blur-sm dark:border-amber-900/40 dark:bg-amber-950/40 dark:text-amber-300">
+          <p className="mt-4 rounded-xl bg-brand-soft px-3.5 py-3 text-sm text-ink">
             Microphone access is blocked. Allow microphone access for this site in your
             browser&apos;s settings, then reload the page.
           </p>
         )}
 
         {callError && <p className={`mt-4 ${ERROR_BANNER_CLASS}`}>{callError}</p>}
+
+        {/* Mic/speaker pickers - shown at all times, including mid-call, so
+            switching from the earpiece/speaker to a Bluetooth headset (or
+            back) doesn't require hanging up first. */}
+        <div className={`mt-8 grid gap-2 ${outputSelectionSupported ? "grid-cols-1 min-[400px]:grid-cols-2" : "grid-cols-1"}`}>
+          <div className="relative">
+            <MicIcon className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3" />
+            <select
+              aria-label="Microphone"
+              value={selectedInputId}
+              onChange={(e) => handleInputDeviceChange(e.target.value)}
+              disabled={inputDevices.length === 0}
+              className={SELECT_CLASS}
+            >
+              {inputDevices.length === 0 && <option>Default microphone</option>}
+              {inputDevices.map((d) => (
+                <option key={d.deviceId} value={d.deviceId}>
+                  {audioDeviceName(d, "Microphone", inputDevices.length)}
+                </option>
+              ))}
+            </select>
+            <ChevronDownIcon className="pointer-events-none absolute right-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-ink-3" />
+          </div>
+
+          {outputSelectionSupported && (
+            <div className="relative">
+              <SpeakerIcon className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3" />
+              <select
+                aria-label="Speaker"
+                value={selectedOutputId}
+                onChange={(e) => handleOutputDeviceChange(e.target.value)}
+                disabled={outputDevices.length === 0}
+                className={SELECT_CLASS}
+              >
+                {outputDevices.length === 0 && <option>Default speaker</option>}
+                {outputDevices.map((d) => (
+                  <option key={d.deviceId} value={d.deviceId}>
+                    {audioDeviceName(d, "Speaker", outputDevices.length)}
+                  </option>
+                ))}
+              </select>
+              <ChevronDownIcon className="pointer-events-none absolute right-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-ink-3" />
+            </div>
+          )}
+        </div>
+
+        {audioRouteError && <p className="mt-1.5 text-xs font-medium text-ink">{audioRouteError}</p>}
+
+        {/* On a phone the browser decides where call audio goes, and it
+            always picks the loudspeaker. A web page cannot move it to the
+            earpiece - that needs the operating system, which only a native
+            app can ask.
+            Shown on every phone, not only where the picker is missing:
+            Android reports output selection as supported, offers the
+            choice, and still will not move a call to the earpiece. That is
+            the case this note exists for - someone tapping a control that
+            was never going to work and assuming the app is broken. */}
+        {isPhoneBrowser && (
+          <p className="mt-1.5 text-xs leading-relaxed text-ink-3">
+            Calls play through the loudspeaker, because phone browsers don&apos;t let a web app use the earpiece. Connect
+            headphones or Bluetooth to keep a call private.
+          </p>
+        )}
       </>
     );
   }
 
-  // overflow: clip, not hidden, on the outer box. The background glows hang
-  // 128px off the bottom edge, and a box with overflow: hidden can still be
-  // scrolled - by a phone keyboard pushing a field into view, a window
-  // resize, focus moving. When it was, the whole app slid up: header off
-  // the top, the tab bar floating over a blank strip, with no way to scroll
-  // it back. A clipped box cannot be scrolled at all.
+  // overflow: clip, not hidden, on the outer box. A box with overflow:
+  // hidden can still be scrolled - by a phone keyboard pushing a field into
+  // view, a window resize, focus moving - and when it was, the whole app
+  // slid up: header off the top, the tab bar floating over a blank strip,
+  // with no way to scroll it back. A clipped box cannot be scrolled at all.
   return (
-    <div className="relative flex h-viewport w-full overflow-hidden supports-[overflow:clip]:overflow-clip bg-gradient-to-br from-[#F7F2F1] via-white to-[#F5EFEE] dark:from-[#0c0d10] dark:via-[#120a0b] dark:to-black">
-      <div className="pointer-events-none absolute -left-24 -top-32 h-96 w-96 rounded-full bg-[#C0272D]/20 blur-[120px] dark:bg-[#C0272D]/25" />
-      <div className="pointer-events-none absolute -bottom-32 -right-24 h-96 w-96 rounded-full bg-[#C0272D]/10 blur-[120px] dark:bg-[#C0272D]/10" />
+    <div className="relative flex h-viewport w-full overflow-hidden supports-[overflow:clip]:overflow-clip bg-surface lg:bg-ground">
 
       {/* Desktop nav rail */}
       <nav className={NAV_RAIL_CLASS}>
@@ -5469,9 +5412,7 @@ export default function Dialer() {
             <MapPinIcon className="h-5 w-5" />
             {urgentLeadCount > 0 && (
               <span
-                className={`absolute -right-2.5 -top-2 flex h-4 min-w-[1rem] items-center justify-center rounded-full px-1 text-[0.625rem] font-bold leading-none ring-2 ${
-                  activeTab === "leads" ? "bg-white text-[#C0272D] ring-[#C0272D]" : "bg-[#C0272D] text-white ring-white dark:ring-[#0c0d10]"
-                }`}
+                className="absolute -top-2 left-3 flex h-4 min-w-[1rem] items-center justify-center rounded-lg bg-brand px-1 text-[0.6875rem] font-bold leading-none text-white ring-2 ring-surface"
                 role="status"
                 aria-label={`${urgentLeadCount} new urgent ${urgentLeadCount === 1 ? "lead" : "leads"}`}
               >
@@ -5493,9 +5434,7 @@ export default function Dialer() {
             <MessageIcon className="h-5 w-5" />
             {unreadCount > 0 && (
               <span
-                className={`absolute -right-2.5 -top-2 flex h-4 min-w-[1rem] items-center justify-center rounded-full px-1 text-[0.625rem] font-bold leading-none ring-2 ${
-                  activeTab === "texts" ? "bg-white text-[#C0272D] ring-[#C0272D]" : "bg-[#C0272D] text-white ring-white dark:ring-[#0c0d10]"
-                }`}
+                className="absolute -top-2 left-3 flex h-4 min-w-[1rem] items-center justify-center rounded-lg bg-brand px-1 text-[0.6875rem] font-bold leading-none text-white ring-2 ring-surface"
                 role="status"
                 aria-label={`${unreadCount} unread`}
               >
@@ -5523,7 +5462,7 @@ export default function Dialer() {
               playTap();
               setSettingsOpen(true);
             }}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-slate-500 transition-all hover:bg-white/70 active:scale-90 dark:text-slate-400 dark:hover:bg-white/10"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-raised active:opacity-70"
             aria-label="Settings"
           >
             <GearIcon className="h-5 w-5" />
@@ -5552,7 +5491,7 @@ export default function Dialer() {
                 playTap();
                 setSettingsOpen(true);
               }}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-all active:scale-90 active:bg-slate-900/5 dark:text-slate-300 dark:active:bg-white/10"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised"
               aria-label="Settings"
             >
               <GearIcon className="h-5 w-5" />
@@ -5575,9 +5514,9 @@ export default function Dialer() {
           <Image src="/ethixweb-logo.png" alt="Ethixweb" width={160} height={24} className="h-6 w-auto dark:invert" />
         </div>
 
-        <div className="min-h-0 flex-1 overflow-hidden px-4 pb-4 lg:px-8 lg:py-6">
+        <div className="min-h-0 flex-1 overflow-hidden lg:px-8 lg:py-6">
           <div className={MAIN_PANEL_CLASS}>
-            <div key={activeTab} className="flex h-full min-h-0 flex-1 flex-col animate-[slide-fade-in_0.25s_ease-out]">
+            <div key={activeTab} className="flex h-full min-h-0 flex-1 flex-col">
               <TabBoundary>
                 {activeTab === "calls" && callsTabBody}
                 {activeTab === "leads" && leadsTabBody}
@@ -5621,9 +5560,7 @@ export default function Dialer() {
               <MapPinIcon className="h-5 w-5" />
               {urgentLeadCount > 0 && (
                 <span
-                  className={`absolute -right-2.5 -top-2 flex h-4 min-w-[1rem] items-center justify-center rounded-full px-1 text-[0.625rem] font-bold leading-none ring-2 ${
-                    activeTab === "leads" ? "bg-white text-[#C0272D] ring-[#C0272D]" : "bg-[#C0272D] text-white ring-white dark:ring-[#0c0d10]"
-                  }`}
+                  className="absolute -top-2 left-3 flex h-4 min-w-[1rem] items-center justify-center rounded-lg bg-brand px-1 text-[0.6875rem] font-bold leading-none text-white ring-2 ring-surface"
                   role="status"
                   aria-label={`${urgentLeadCount} new urgent ${urgentLeadCount === 1 ? "lead" : "leads"}`}
                 >
@@ -5645,9 +5582,7 @@ export default function Dialer() {
               <MessageIcon className="h-5 w-5" />
               {unreadCount > 0 && (
                 <span
-                  className={`absolute -right-2.5 -top-2 flex h-4 min-w-[1rem] items-center justify-center rounded-full px-1 text-[0.625rem] font-bold leading-none ring-2 ${
-                    activeTab === "texts" ? "bg-white text-[#C0272D] ring-[#C0272D]" : "bg-[#C0272D] text-white ring-white dark:ring-[#0c0d10]"
-                  }`}
+                  className="absolute -top-2 left-3 flex h-4 min-w-[1rem] items-center justify-center rounded-lg bg-brand px-1 text-[0.6875rem] font-bold leading-none text-white ring-2 ring-surface"
                   role="status"
                   aria-label={`${unreadCount} unread`}
                 >
@@ -5678,7 +5613,7 @@ export default function Dialer() {
           become unreachable by scroll in some browsers if the content ever
           grows taller than the viewport (e.g. an active call with every
           device picker and the DTMF pad open on a short laptop screen). */}
-      <aside className="hidden lg:flex lg:h-viewport lg:w-[360px] lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-l lg:border-white/50 lg:bg-white/60 lg:px-6 lg:pb-6 lg:pt-16 lg:backdrop-blur-2xl lg:backdrop-saturate-150 dark:lg:border-white/10 dark:lg:bg-white/[0.04]">
+      <aside className="hidden lg:flex lg:h-viewport lg:w-[360px] lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-l lg:border-line lg:bg-surface lg:px-6 lg:pb-6 lg:pt-10">
         {callPanelBody(false)}
       </aside>
 
@@ -5692,8 +5627,8 @@ export default function Dialer() {
           regardless of how it was started (FAB, contact, call-log redial).
           Desktop doesn't need this - the aside above is always visible. */}
       {showCallOverlay && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm animate-[fade-in_0.2s_ease-out] lg:hidden">
-          <div className={`${CARD_CLASS} max-h-[calc(100dvh-2rem)] overflow-y-auto animate-[pop-in_0.25s_cubic-bezier(0.16,1,0.3,1)]`}>
+        <div className="fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-surface px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] animate-[fade-in_0.15s_ease-out] lg:hidden">
+          <div className="mx-auto flex min-h-full w-full max-w-sm flex-col">
             {callPanelBody(true)}
           </div>
         </div>
@@ -5703,30 +5638,27 @@ export default function Dialer() {
           desktop alike, and leads with who is calling - their name when the
           Phone Book knows the number, and the number itself either way. */}
       {incomingFrom !== null && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm animate-[fade-in_0.2s_ease-out]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-[fade-in_0.2s_ease-out]">
           <div
-            className={`${CARD_CLASS} animate-[pop-in_0.25s_cubic-bezier(0.16,1,0.3,1)]`}
+            className={`${DIALOG_CLASS} animate-[pop-in_0.25s_cubic-bezier(0.16,1,0.3,1)]`}
             role="dialog"
             aria-modal="true"
             aria-label={`Incoming call from ${incomingName ?? incomingFrom}`}
           >
-            <p className="flex items-center justify-center gap-1.5 text-xs font-semibold uppercase tracking-[0.15em] text-slate-500 dark:text-slate-400">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500 shadow-[0_0_8px_2px_rgba(16,185,129,0.6)]" />
-              Incoming call
-            </p>
+            <p className="text-center text-[0.8125rem] font-medium text-ink-3">Incoming call</p>
 
             <div className="mt-5 flex flex-col items-center text-center">
               <Avatar label={incomingName ?? incomingFrom} size="xl" />
-              <h2 className="mt-3 text-xl font-semibold tracking-wide text-slate-900 dark:text-white">
-                {incomingName ?? incomingFrom}
+              <h2 className="title-wide mt-4 text-2xl text-ink">
+                {incomingName ?? prettyPhone(incomingFrom)}
               </h2>
               {/* Always spelled out, even when the name is known - the number
                   is the thing that says who is really on the line. */}
               {incomingName && (
-                <p className="mt-0.5 text-sm tabular-nums text-slate-500 dark:text-slate-400">{incomingFrom}</p>
+                <p className="mt-0.5 text-sm tabular-nums text-ink-3">{prettyPhone(incomingFrom)}</p>
               )}
-              <p className={`mt-1 text-xs ${callLine && callLine !== callerId ? "font-semibold text-[#C0272D]" : "text-slate-500 dark:text-slate-400"}`}>
-                on {callLine || callerId || "your line"}
+              <p className={`mt-1 text-[0.8125rem] ${callLine && callLine !== callerId ? "font-semibold text-ink" : "text-ink-3"}`}>
+                on {prettyPhone(callLine || callerId) || "your line"}
               </p>
             </div>
 
@@ -5735,7 +5667,7 @@ export default function Dialer() {
                 <button type="button" onClick={handleDeclineIncoming} className={HANGUP_CIRCLE_CLASS} aria-label="Decline call">
                   <PhoneIcon className="h-6 w-6 rotate-[135deg]" />
                 </button>
-                <span className="text-[0.6875rem] font-medium text-slate-500 dark:text-slate-400">Decline</span>
+                <span className="text-[0.8125rem] font-medium text-ink-2">Decline</span>
               </div>
               <div className="flex flex-col items-center gap-2">
                 <button
@@ -5746,7 +5678,7 @@ export default function Dialer() {
                 >
                   <PhoneIcon className="h-6 w-6" />
                 </button>
-                <span className="text-[0.6875rem] font-medium text-slate-500 dark:text-slate-400">Answer</span>
+                <span className="text-[0.8125rem] font-medium text-ink-2">Answer</span>
               </div>
             </div>
 
@@ -5844,10 +5776,10 @@ export default function Dialer() {
           rather than a jump to the Contacts tab, so the person stays where
           they were and the number is filled in for them. */}
       {namingNumber && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm animate-[fade-in_0.2s_ease-out] lg:items-center">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 animate-[fade-in_0.2s_ease-out] lg:items-center">
           <form
             onSubmit={(e) => void handleSaveNumberAsContact(e)}
-            className="w-full rounded-t-3xl border border-white/70 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-20px_50px_-15px_rgba(15,23,42,0.4)] animate-[slide-fade-in_0.2s_ease-out] dark:border-white/10 dark:bg-[#17181c] lg:max-w-sm lg:rounded-3xl lg:pb-4"
+            className="w-full rounded-t-3xl bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-sheet animate-[slide-fade-in_0.2s_ease-out] lg:max-w-sm lg:rounded-3xl lg:pb-4"
             role="dialog"
             aria-modal="true"
             aria-label="Save to contacts"
@@ -5855,8 +5787,8 @@ export default function Dialer() {
             <div className="flex items-center gap-3">
               <Avatar label={namingName || namingNumber} size="lg" />
               <div className="min-w-0 flex-1">
-                <p className="text-base font-semibold text-slate-900 dark:text-white">Save to contacts</p>
-                <p className="truncate text-sm tabular-nums text-slate-500 dark:text-slate-400">{namingNumber}</p>
+                <p className="text-base font-semibold text-ink">Save to contacts</p>
+                <p className="truncate text-sm tabular-nums text-ink-3">{namingNumber}</p>
               </div>
             </div>
 
@@ -5871,7 +5803,7 @@ export default function Dialer() {
               autoFocus
               className={`${INPUT_CLASS} mt-4`}
             />
-            {namingError && <p className="mt-1.5 text-sm text-red-600 dark:text-red-400">{namingError}</p>}
+            {namingError && <p className="mt-1.5 text-sm text-brand-text">{namingError}</p>}
 
             <div className="mt-4 flex gap-2">
               <button
@@ -5882,14 +5814,14 @@ export default function Dialer() {
                   setNamingName("");
                   setNamingError(null);
                 }}
-                className="flex-1 rounded-full border border-slate-900/10 py-2.5 text-sm font-semibold text-slate-600 transition-all active:scale-[0.98] dark:border-white/10 dark:text-slate-300"
+                className="flex-1 rounded-xl bg-raised py-3 text-sm font-semibold text-ink transition-colors hover:bg-line active:bg-line"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={!namingName.trim()}
-                className="flex-1 rounded-full bg-gradient-to-b from-[#e0555c] to-[#C0272D] py-2.5 text-sm font-semibold text-white transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex-1 rounded-xl bg-brand py-3 text-sm font-semibold text-white transition-colors active:opacity-70 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Save
               </button>
@@ -6048,7 +5980,7 @@ export default function Dialer() {
 
       {forwardItems !== null && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm animate-[fade-in_0.15s_ease-out] lg:items-center lg:p-6"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 animate-[fade-in_0.15s_ease-out] lg:items-center lg:p-6"
           onClick={() => setForwardItems(null)}
         >
           <div
@@ -6056,15 +5988,15 @@ export default function Dialer() {
             aria-modal="true"
             aria-label="Forward message"
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[80dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-white/70 bg-white/95 shadow-[0_-20px_50px_-15px_rgba(15,23,42,0.4)] backdrop-blur-2xl animate-[slide-fade-in_0.2s_ease-out] dark:border-white/10 dark:bg-[#17181c]/95 lg:max-w-sm lg:rounded-3xl"
+            className="flex max-h-[80dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-surface shadow-sheet animate-[slide-fade-in_0.2s_ease-out] lg:max-w-sm lg:rounded-3xl"
           >
             <div className="flex items-center justify-between px-4 pb-2 pt-4">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Forward to</h2>
+              <h2 className="title-wide text-xl text-ink">Forward to</h2>
               <button type="button" onClick={() => setForwardItems(null)} className={MINI_ICON_BUTTON_CLASS} aria-label="Close">
                 <CloseIcon className="h-3.5 w-3.5" />
               </button>
             </div>
-            <p className="mx-4 mb-2 truncate rounded-xl bg-slate-900/5 px-3 py-2 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-400">{forwardItems.length > 1 ? `${forwardItems.length} messages` : forwardItems[0].text || "Attachment"}</p>
+            <p className="mx-4 mb-2 truncate rounded-xl bg-raised px-3 py-2 text-xs text-ink-3">{forwardItems.length > 1 ? `${forwardItems.length} messages` : forwardItems[0].text || "Attachment"}</p>
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {Array.from(new Set([...conversations.map((c) => c.number), ...contacts.map((c) => c.number)]))
                 .filter((n) => n !== activeThread)
@@ -6075,18 +6007,18 @@ export default function Dialer() {
                       key={number}
                       type="button"
                       onClick={() => void forwardMessage(number, forwardItems)}
-                      className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-slate-900/5 dark:hover:bg-white/10"
+                      className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-raised"
                     >
                       <Avatar label={name ?? number} size="md" />
                       <span className="min-w-0">
-                        <span className="block truncate text-[0.9375rem] font-semibold text-slate-800 dark:text-slate-100">{name ?? number}</span>
-                        {name && <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{number}</span>}
+                        <span className="block truncate text-[0.9375rem] font-semibold text-ink">{name ?? prettyPhone(number)}</span>
+                        {name && <span className="block truncate text-xs text-ink-3 tabular-nums">{prettyPhone(number)}</span>}
                       </span>
                     </button>
                   );
                 })}
               {conversations.length + contacts.length === 0 && (
-                <p className="p-6 text-center text-sm text-slate-400">No one to forward to yet.</p>
+                <p className="p-6 text-center text-sm text-ink-3">No one to forward to yet.</p>
               )}
             </div>
           </div>
@@ -6098,7 +6030,7 @@ export default function Dialer() {
           role="status"
           className="pointer-events-none fixed inset-x-0 bottom-24 z-[70] flex justify-center px-4 animate-[slide-fade-in_0.2s_ease-out] lg:bottom-8"
         >
-          <p className="rounded-full bg-slate-900/90 px-4 py-2 text-sm font-medium text-white shadow-[0_10px_30px_-10px_rgba(0,0,0,0.6)] dark:bg-white/90 dark:text-slate-900">
+          <p className="rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-surface shadow-pop">
             {toast}
           </p>
         </div>
@@ -6190,15 +6122,15 @@ export default function Dialer() {
 
       {/* Profile panel */}
       {profileOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm animate-[fade-in_0.2s_ease-out]">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4 animate-[fade-in_0.2s_ease-out]">
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="profile-title"
-            className={`${CARD_CLASS} max-h-[calc(100dvh-2rem)] overflow-y-auto animate-[pop-in_0.25s_cubic-bezier(0.16,1,0.3,1)]`}
+            className={`${DIALOG_CLASS} max-h-[calc(100dvh-2rem)] overflow-y-auto animate-[pop-in_0.25s_cubic-bezier(0.16,1,0.3,1)]`}
           >
             <div className="flex items-center justify-between">
-              <h2 id="profile-title" className="text-lg font-semibold tracking-wide text-slate-900 dark:text-white">Profile</h2>
+              <h2 id="profile-title" className="title-wide text-xl text-ink">Profile</h2>
               <button type="button" onClick={() => setProfileOpen(false)} className={MINI_ICON_BUTTON_CLASS} aria-label="Close">
                 <CloseIcon className="h-3.5 w-3.5" />
               </button>
@@ -6211,7 +6143,7 @@ export default function Dialer() {
                   type="button"
                   onClick={() => avatarInputRef.current?.click()}
                   disabled={avatarUploading}
-                  className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full before:absolute before:-inset-2 before:content-[''] bg-gradient-to-b from-slate-800 to-slate-950 text-white shadow-[0_6px_16px_-6px_rgba(15,23,42,0.6)] transition-all hover:brightness-110 active:scale-90 disabled:opacity-50 dark:from-white dark:to-slate-100 dark:text-slate-900"
+                  className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full before:absolute before:-inset-2 before:content-[''] bg-ink text-surface shadow-pop transition-colors hover:opacity-90 active:opacity-70 disabled:opacity-50"
                   aria-label="Change photo"
                 >
                   <CameraIcon className="h-3.5 w-3.5" />
@@ -6224,26 +6156,26 @@ export default function Dialer() {
                   className="hidden"
                 />
               </div>
-              <p className="mt-3 text-base font-medium text-slate-900 dark:text-white">{signedInLabel || signedInUsername}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{callerId}</p>
+              <p className="mt-3 text-base font-medium text-ink">{signedInLabel || signedInUsername}</p>
+              <p className="text-[0.8125rem] text-ink-3 tabular-nums">{prettyPhone(callerId)}</p>
               {status && (
-                <p className="mt-1 max-w-full text-center text-sm text-slate-700 [overflow-wrap:anywhere] dark:text-slate-200">
+                <p className="mt-1 max-w-full text-center text-sm text-ink-2 [overflow-wrap:anywhere]">
                   {status.emoji} {status.text}
                 </p>
               )}
-              {avatarUploading && <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">Uploading…</p>}
+              {avatarUploading && <p className="mt-1 text-xs text-ink-3">Uploading…</p>}
               {avatarError && <p className={`mt-1 ${COMPACT_ERROR_CLASS}`}>{avatarError}</p>}
               {avatarUrl && !avatarUploading && (
                 <button
                   type="button"
                   onClick={handleRemoveAvatar}
-                  className="mt-1 text-xs font-medium text-[#C0272D] dark:text-[#ff6b72] hover:underline"
+                  className="mt-1 text-xs font-medium text-brand-text hover:underline"
                 >
                   Remove photo
                 </button>
               )}
 
-              <p className="mt-4 text-xs font-medium text-slate-500 dark:text-slate-400">Or pick an avatar</p>
+              <p className="mt-4 text-xs font-medium text-ink-3">Or pick an avatar</p>
               {/* Wraps (rather than relying on exact-fit math) so the glow
                   rings never spill past the card's rounded edge on narrow
                   screens, where this card is well under max-w-sm wide. */}
@@ -6255,7 +6187,7 @@ export default function Dialer() {
                     onClick={() => handleChoosePreset(i)}
                     disabled={avatarUploading}
                     className={`shrink-0 rounded-full transition-all active:scale-90 disabled:opacity-50 ${
-                      avatarUrl === `preset:${i}` ? "ring-2 ring-[#C0272D] ring-offset-2 ring-offset-white dark:ring-offset-[#0c0d10]" : ""
+                      avatarUrl === `preset:${i}` ? "ring-2 ring-ink ring-offset-2 ring-offset-surface" : ""
                     }`}
                     aria-label={`Preset avatar ${i + 1}`}
                   >
@@ -6265,8 +6197,8 @@ export default function Dialer() {
               </div>
             </div>
 
-            <div className="mt-5 border-t border-slate-900/5 pt-4 dark:border-white/5">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Status</p>
+            <div className="mt-5 border-t border-line pt-4">
+              <p className="text-xs font-medium text-ink-3">Status</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {STATUS_PRESETS.map((preset) => {
                   const active = status?.text === preset.text && status?.emoji === preset.emoji;
@@ -6279,10 +6211,10 @@ export default function Dialer() {
                         void saveProfile({ status: active ? null : preset });
                       }}
                       aria-pressed={active}
-                      className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-all active:scale-95 ${
+                      className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors active:opacity-70 ${
                         active
-                          ? "border-transparent bg-gradient-to-b from-[#e0555c] to-[#C0272D] text-white shadow-[0_6px_14px_-6px_rgba(192,39,45,0.7)]"
-                          : "border-slate-900/10 bg-white/60 text-slate-700 hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                          ? "border-transparent bg-ink text-surface"
+                          : "border-transparent bg-raised text-ink-2 hover:bg-line"
                       }`}
                     >
                       {preset.emoji} {preset.text}
@@ -6310,8 +6242,8 @@ export default function Dialer() {
                       aria-checked={customStatusEmoji === emoji}
                       aria-label={`Use ${emoji}`}
                       onClick={() => setCustomStatusEmoji(emoji)}
-                      className={`flex h-8 w-8 items-center justify-center rounded-full text-base transition-all active:scale-90 ${
-                        customStatusEmoji === emoji ? "bg-[#C0272D]/15 ring-2 ring-[#C0272D]" : "hover:bg-slate-900/5 dark:hover:bg-white/10"
+                      className={`flex h-8 w-8 items-center justify-center rounded-full text-base transition-colors active:opacity-70 ${
+                        customStatusEmoji === emoji ? "bg-raised ring-2 ring-ink" : "hover:bg-raised"
                       }`}
                     >
                       {emoji}
@@ -6336,13 +6268,13 @@ export default function Dialer() {
                 <button
                   type="button"
                   onClick={() => void saveProfile({ status: null })}
-                  className="mt-2 text-xs font-medium text-[#C0272D] dark:text-[#ff6b72] hover:underline"
+                  className="mt-2 text-xs font-medium text-brand-text hover:underline"
                 >
                   Clear status
                 </button>
               )}
 
-              <p className="mt-4 text-xs font-medium text-slate-500 dark:text-slate-400">About</p>
+              <p className="mt-4 text-xs font-medium text-ink-3">About</p>
               <div className="relative mt-2">
                 <input
                   value={aboutDraft ?? about}
@@ -6359,7 +6291,7 @@ export default function Dialer() {
                   className={COMPACT_INPUT_CLASS}
                   aria-label="About"
                 />
-                <span className="pointer-events-none absolute -top-4 right-1 text-[0.625rem] text-slate-400">
+                <span className="pointer-events-none absolute -top-4 right-1 text-[0.6875rem] text-ink-3">
                   {(aboutDraft ?? about).length}/{MAX_ABOUT_LENGTH}
                 </span>
               </div>
@@ -6367,9 +6299,9 @@ export default function Dialer() {
             </div>
 
             {biometricSupported && (
-              <div className="mt-5 border-t border-slate-900/5 pt-4 dark:border-white/5">
+              <div className="mt-5 border-t border-line pt-4">
                 <div className="flex items-center justify-between">
-                  <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-ink-3">
                     <FingerprintIcon className="h-3.5 w-3.5" />
                     Face ID / Touch ID
                   </p>
@@ -6377,26 +6309,26 @@ export default function Dialer() {
                     type="button"
                     onClick={handleEnableBiometric}
                     disabled={registeringDevice}
-                    className="text-xs font-medium text-[#C0272D] dark:text-[#ff6b72] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                    className="text-xs font-medium text-brand-text hover:underline disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {registeringDevice ? "Adding…" : "+ Add this device"}
                   </button>
                 </div>
                 {deviceSetupMessage && (
-                  <p className="mt-1.5 text-[0.6875rem] text-slate-500 dark:text-slate-400">{deviceSetupMessage}</p>
+                  <p className="mt-1.5 text-[0.6875rem] text-ink-3">{deviceSetupMessage}</p>
                 )}
                 {devices.length > 0 && (
                   <div className="mt-2 space-y-1.5">
                     {devices.map((d) => (
                       <div
                         key={d.id}
-                        className="flex items-center justify-between rounded-lg bg-slate-900/5 px-2.5 py-1.5 text-xs dark:bg-white/5"
+                        className="flex items-center justify-between rounded-lg bg-raised px-2.5 py-1.5 text-xs"
                       >
-                        <span className="truncate text-slate-600 dark:text-slate-300">{d.deviceLabel}</span>
+                        <span className="truncate text-ink-2">{d.deviceLabel}</span>
                         <button
                           type="button"
                           onClick={() => handleRemoveDevice(d.id, d.deviceLabel)}
-                          className="shrink-0 text-slate-400 transition-colors hover:text-[#C0272D] dark:hover:text-[#ff6b72]"
+                          className="shrink-0 text-ink-3 transition-colors hover:text-brand-text"
                           aria-label={`Remove ${d.deviceLabel}`}
                         >
                           <TrashIcon className="h-3 w-3" />
@@ -6424,7 +6356,7 @@ export default function Dialer() {
               type="button"
               onClick={handleSignOut}
               disabled={canHangUp}
-              className={`${SMALL_BUTTON_CLASS} mt-2 !bg-none !bg-transparent !text-[#C0272D] dark:!text-[#ff6b72] !shadow-none disabled:cursor-not-allowed disabled:opacity-40`}
+              className="mt-2 w-full rounded-lg py-2.5 text-[0.8125rem] font-semibold text-brand-text transition-colors hover:bg-raised disabled:cursor-not-allowed disabled:opacity-40"
             >
               Sign out
             </button>

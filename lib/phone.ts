@@ -53,3 +53,13 @@ export function likelyMissingCountryCode(normalized: string, lineNumber: string)
   const m = normalized.match(/^\+(\d{10})$/);
   return m && NANP_TEN.test(m[1]) ? `+1${m[1]}` : null;
 }
+
+/**
+ * How a number is shown on screen: "+12064523433" -> "(206) 452-3433".
+ * Only for display - everything stored, dialled or compared keeps the E.164
+ * form. A number from anywhere else keeps its country code.
+ */
+export function prettyPhone(value: string): string {
+  const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(value);
+  return m ? `(${m[1]}) ${m[2]}-${m[3]}` : value;
+}

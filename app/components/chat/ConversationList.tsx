@@ -1,10 +1,11 @@
 "use client";
 
+import { prettyPhone } from "@/lib/phone";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Avatar } from "../Avatar";
 import { ProgressiveRows } from "../ProgressiveRows";
-import { ArchiveIcon, BanIcon, BellIcon, BellOffIcon, CameraIcon, CheckSquareIcon, DotsIcon, MailIcon, MicIcon, PaperclipIcon, PinIcon, PlusIcon, StarIcon, TagIcon, TrashIcon } from "../icons";
+import { LockIcon, ArchiveIcon, BanIcon, BellIcon, BellOffIcon, CameraIcon, CheckSquareIcon, DotsIcon, MailIcon, MicIcon, PaperclipIcon, PinIcon, PlusIcon, StarIcon, TagIcon, TrashIcon } from "../icons";
 import { FOREVER, type ChatPrefsApi } from "@/lib/chatPrefs";
 import type { ConversationSummary } from "@/lib/messageThread";
 import { previewLabel } from "@/lib/richText";
@@ -31,16 +32,16 @@ interface MenuState {
 }
 
 function Preview({ c, draft, unread }: { c: ConversationSummary; draft?: string; unread: boolean }) {
-  const tone = unread ? "text-slate-700 dark:text-slate-200" : "text-slate-500 dark:text-slate-400";
+  const tone = unread ? "text-ink-2" : "text-ink-3";
   if (draft) {
     return (
       <p className={`mt-0.5 truncate text-[0.8125rem] ${tone}`}>
-        <span className="font-medium text-[#C0272D] dark:text-[#ff6b72]">Draft: </span>
+        <span className="font-medium text-brand-text">Draft: </span>
         {draft}
       </p>
     );
   }
-  const you = c.lastDirection === "outbound" ? <span className="text-slate-400 dark:text-slate-500">You: </span> : null;
+  const you = c.lastDirection === "outbound" ? <span className="text-ink-3">You: </span> : null;
   if (c.lastKind) {
     const label = { audio: "Voice message", image: "Photo", video: "Video", other: "Attachment" }[c.lastKind];
     const Icon = c.lastKind === "audio" ? MicIcon : c.lastKind === "other" ? PaperclipIcon : CameraIcon;
@@ -84,6 +85,7 @@ export function ConversationList({
   selectMode,
   onSelectModeChange,
   extraRows,
+  footer,
   onToast,
   showLocked = false,
 }: {
@@ -101,6 +103,8 @@ export function ConversationList({
   onSelectModeChange: (on: boolean) => void;
   /** Rows shown above the chats (broadcast lists). */
   extraRows?: React.ReactNode;
+  /** Shown after the last row of the full list. */
+  footer?: React.ReactNode;
   onToast: (message: string) => void;
   /** Shows only locked chats, revealed by a PIN or the secret code. */
   showLocked?: boolean;
@@ -174,10 +178,10 @@ export function ConversationList({
       type="button"
       onClick={() => setFilter(id)}
       aria-pressed={filter === id}
-      className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
+      className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-[0.8125rem] font-semibold transition-colors ${
         filter === id
-          ? "bg-gradient-to-b from-[#e0555c] to-[#C0272D] text-white shadow-[0_6px_14px_-6px_rgba(192,39,45,0.7)]"
-          : "border border-slate-900/10 bg-white/60 text-slate-600 hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
+          ? "bg-ink text-surface"
+          : "bg-raised text-ink-2 hover:bg-line active:bg-line"
       }`}
     >
       {color && <span className="h-2 w-2 rounded-full" style={{ background: color }} aria-hidden />}
@@ -198,8 +202,8 @@ export function ConversationList({
         if (!keep) setMenu(null);
         run();
       }}
-      className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[0.9375rem] font-medium transition-colors hover:bg-slate-900/5 dark:hover:bg-white/10 lg:py-2.5 ${
-        danger ? "text-[#C0272D] dark:text-[#ff6b72]" : "text-slate-800 dark:text-slate-100"
+      className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[0.9375rem] font-medium transition-colors hover:bg-raised lg:py-2.5 ${
+        danger ? "text-brand-text" : "text-ink"
       }`}
     >
       {icon}
@@ -226,15 +230,15 @@ export function ConversationList({
       )}
 
       {selectMode && !showLocked && (
-        <div className="mt-2 flex items-center gap-1 rounded-2xl bg-slate-900/[0.06] px-2 py-1.5 dark:bg-white/[0.08]" role="toolbar" aria-label="Chat selection">
-          <p className="flex-1 truncate pl-2 text-sm font-semibold text-slate-800 dark:text-slate-100">{selected.length} selected</p>
+        <div className="mt-2 flex items-center gap-1 rounded-2xl bg-raised px-2 py-1.5" role="toolbar" aria-label="Chat selection">
+          <p className="flex-1 truncate pl-2 text-sm font-semibold text-ink">{selected.length} selected</p>
           {[
             { key: "pin", label: "Pin", icon: <PinIcon className="h-[1.125rem] w-[1.125rem]" />, run: () => bulk((n) => prefs.togglePin(n)) },
             { key: "archive", label: "Archive", icon: <ArchiveIcon className="h-[1.125rem] w-[1.125rem]" />, run: () => bulk((n) => prefs.toggleArchive(n)) },
             { key: "mute", label: "Mute", icon: <BellOffIcon className="h-[1.125rem] w-[1.125rem]" />, run: () => bulk((n) => prefs.mute(n, FOREVER)) },
             { key: "read", label: "Mark as read", icon: <CheckSquareIcon className="h-[1.125rem] w-[1.125rem]" />, run: () => bulk((n) => prefs.markRead(n)) },
           ].map((b) => (
-            <button key={b.key} type="button" disabled={!selected.length} onClick={b.run} aria-label={b.label} title={b.label} className="flex h-9 w-9 items-center justify-center rounded-full text-slate-700 transition-all hover:bg-slate-900/5 active:scale-90 disabled:opacity-30 dark:text-slate-200 dark:hover:bg-white/10">
+            <button key={b.key} type="button" disabled={!selected.length} onClick={b.run} aria-label={b.label} title={b.label} className="flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-raised active:opacity-70 disabled:opacity-30">
               {b.icon}
             </button>
           ))}
@@ -246,21 +250,21 @@ export function ConversationList({
               onSelectModeChange(false);
             }}
             aria-label="Delete selected chats"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[#C0272D] transition-all hover:bg-[#C0272D]/10 active:scale-90 disabled:opacity-30 dark:text-[#ff6b72]"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-brand-text transition-colors hover:bg-brand-soft active:opacity-70 disabled:opacity-30"
           >
             <TrashIcon className="h-[1.125rem] w-[1.125rem]" />
           </button>
-          <button type="button" onClick={() => onSelectModeChange(false)} className="rounded-full px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-900/5 dark:text-slate-300 dark:hover:bg-white/10">
+          <button type="button" onClick={() => onSelectModeChange(false)} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-raised">
             Done
           </button>
         </div>
       )}
 
-      <div className="mt-3 min-h-0 flex-1 space-y-1.5 overflow-y-auto pb-24 lg:pb-4" role="list" aria-label="Conversations">
+      <div className="-mx-4 mt-3 min-h-0 flex-1 overflow-y-auto border-t border-line pb-24 lg:-ml-6 lg:mr-0 lg:-mb-6 lg:rounded-bl-3xl lg:pb-4" role="list" aria-label="Conversations">
         {filter === "all" && !q && extraRows}
-        {loading && conversations.length === 0 && <p className="p-4 text-center text-sm text-slate-400 dark:text-slate-500">Loading…</p>}
+        {loading && conversations.length === 0 && <p className="p-4 text-center text-sm text-ink-3">Loading…</p>}
         {!loading && visible.length === 0 && (
-          <p className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">
+          <p className="p-6 text-center text-sm text-ink-3">
             {conversations.length === 0
               ? "No conversations yet."
               : showLocked
@@ -295,10 +299,10 @@ export function ConversationList({
             <div
               key={c.number}
               role="listitem"
-              className={`group relative flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-all active:scale-[0.99] ${
+              className={`group relative flex w-full items-center gap-3 border-b border-line px-4 py-3 text-left transition-colors lg:pl-6 ${
                 active || ticked
-                  ? "border-[#C0272D]/25 bg-[#C0272D]/[0.07] dark:border-[#C0272D]/30 dark:bg-[#C0272D]/[0.14]"
-                  : "border-white/50 bg-white/40 hover:bg-white/70 dark:border-white/5 dark:bg-white/[0.03] dark:hover:bg-white/[0.08]"
+                  ? "bg-raised"
+                  : "hover:bg-raised active:bg-raised"
               }`}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -307,10 +311,10 @@ export function ConversationList({
             >
               {selectMode && (
                 <span
-                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-xs ${ticked ? "border-[#C0272D] bg-[#C0272D] text-white" : "border-slate-300 dark:border-white/25"}`}
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-xs ${ticked ? "border-brand bg-brand text-white" : "border-ink-3"}`}
                   role="checkbox"
                   aria-checked={ticked}
-                  aria-label={`Select ${name ?? c.number}`}
+                  aria-label={`Select ${name ?? prettyPhone(c.number)}`}
                 >
                   {ticked && "✓"}
                 </span>
@@ -346,8 +350,8 @@ export function ConversationList({
               >
                 <Avatar label={name ?? c.number} size="lg" />
                 <div className="min-w-0 flex-1">
-                  <p className={`flex items-center gap-1.5 text-[0.9375rem] text-slate-800 dark:text-slate-100 ${unread ? "font-bold" : "font-semibold"}`}>
-                    <span className="truncate">{name ?? c.number}</span>
+                  <p className={`flex items-center gap-1.5 text-[0.9375rem] text-ink ${unread ? "font-bold" : "font-semibold"}`}>
+                    <span className="truncate">{name ?? prettyPhone(c.number)}</span>
                     {favorite && <StarIcon filled className="h-3 w-3 shrink-0 text-amber-500" aria-hidden />}
                     {labels.slice(0, 3).map((l) => (
                       <span key={l!.id} className="h-2 w-2 shrink-0 rounded-full" style={{ background: l!.color }} title={l!.name} aria-hidden />
@@ -357,11 +361,11 @@ export function ConversationList({
                 </div>
               </button>
               <div className="flex shrink-0 flex-col items-end gap-1.5 self-stretch py-0.5">
-                <span className={`text-[0.6875rem] ${unread && !muted ? "font-semibold text-[#C0272D] dark:text-[#ff6b72]" : "text-slate-500 dark:text-slate-400"}`}>{relativeDay(c.lastAt)}</span>
+                <span className={`text-[0.6875rem] ${unread && !muted ? "font-semibold text-brand-text" : "text-ink-3"}`}>{relativeDay(c.lastAt)}</span>
                 <div className="flex items-center gap-1.5">
-                  {muted && <span data-testid="muted-icon" title="Muted"><BellOffIcon className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" /></span>}
-                  {pinned && <PinIcon className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" aria-hidden />}
-                  {unread && <span className={`h-2.5 w-2.5 rounded-full ${muted ? "bg-slate-400" : "bg-[#C0272D] shadow-[0_0_0_3px_rgba(192,39,45,0.18)]"}`} role="img" aria-label="Unread" />}
+                  {muted && <span data-testid="muted-icon" title="Muted"><BellOffIcon className="h-3.5 w-3.5 text-ink-3" /></span>}
+                  {pinned && <PinIcon className="h-3.5 w-3.5 text-ink-3" aria-hidden />}
+                  {unread && <span className={`h-2.5 w-2.5 rounded-full ${muted ? "bg-ink-3" : "bg-brand"}`} role="img" aria-label="Unread" />}
                   {!selectMode && (
                     <button
                       type="button"
@@ -369,8 +373,8 @@ export function ConversationList({
                         const r = e.currentTarget.getBoundingClientRect();
                         openMenu(c.number, r.right, r.bottom);
                       }}
-                      className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition-all hover:bg-slate-900/5 hover:text-slate-600 active:scale-90 focus-visible:opacity-100 dark:text-slate-400 dark:hover:bg-white/10 lg:h-6 lg:w-6 lg:opacity-0 lg:group-hover:opacity-100"
-                      aria-label={`More options for ${name ?? c.number}`}
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-raised hover:text-ink-2 active:opacity-70 focus-visible:opacity-100 lg:h-6 lg:w-6 lg:opacity-0 lg:group-hover:opacity-100"
+                      aria-label={`More options for ${name ?? prettyPhone(c.number)}`}
                       aria-haspopup="menu"
                     >
                       <DotsIcon className="h-4 w-4" />
@@ -382,11 +386,11 @@ export function ConversationList({
           );
         }}
         </ProgressiveRows>
+        {filter === "all" && footer}
       </div>
 
-      {/* Portalled to the page root: the glass panel around the list blurs its
-          background, which would otherwise trap a fixed menu inside it and
-          leave it hidden behind the tab bar. */}
+      {/* Portalled to the page root, so no scrolling pane can clip the menu or
+          leave it behind the tab bar. */}
       {menu &&
         menuTarget &&
         createPortal(
@@ -397,12 +401,12 @@ export function ConversationList({
               onClick={(e) => e.stopPropagation()}
               className={
                 isDesktop
-                  ? "absolute max-h-[80vh] w-60 overflow-y-auto rounded-2xl border border-white/70 bg-white/95 p-1.5 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.4)] backdrop-blur-2xl animate-[pop-in_0.15s_ease-out] dark:border-white/10 dark:bg-[#17181c]/95"
-                  : "absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-3xl border-t border-white/70 bg-white p-3 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-20px_50px_-15px_rgba(15,23,42,0.4)] animate-[slide-fade-in_0.2s_ease-out] dark:border-white/10 dark:bg-[#17181c]"
+                  ? "absolute max-h-[80vh] w-60 overflow-y-auto rounded-2xl border border-line bg-surface p-1.5 shadow-pop animate-[pop-in_0.15s_ease-out]"
+                  : "absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-3xl bg-surface p-3 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-sheet animate-[slide-fade-in_0.2s_ease-out]"
               }
               style={isDesktop ? { left: Math.min(menu.x, window.innerWidth - 250), top: Math.max(8, Math.min(menu.y, window.innerHeight - 470)) } : undefined}
             >
-              {!isDesktop && <p className="px-2 pb-2 pt-1 text-sm font-semibold text-slate-500 dark:text-slate-400">{menuName}</p>}
+              {!isDesktop && <p className="px-2 pb-2 pt-1 text-sm font-semibold text-ink-3">{menuName}</p>}
 
               {menu.view === "root" && (
                 <>
@@ -417,7 +421,7 @@ export function ConversationList({
                     ? rowItem("unmute", "Unmute notifications", <BellIcon className="h-[1.125rem] w-[1.125rem]" />, () => prefs.mute(menu.number, 0))
                     : rowItem("mute", "Mute notifications", <BellOffIcon className="h-[1.125rem] w-[1.125rem]" />, () => setMenu({ ...menu, view: "mute" }), false, true)}
                   {rowItem("labels", "Labels", <TagIcon className="h-[1.125rem] w-[1.125rem]" />, () => setMenu({ ...menu, view: "labels" }), false, true)}
-                  {rowItem("lock", prefs.isLocked(menu.number) ? "Unlock chat" : "Lock chat", <span className="flex h-[1.125rem] w-[1.125rem] items-center justify-center text-base leading-none">{"🔒"}</span>, () => prefs.toggleLock(menu.number))}
+                  {rowItem("lock", prefs.isLocked(menu.number) ? "Unlock chat" : "Lock chat", <LockIcon className="h-[1.125rem] w-[1.125rem]" />, () => prefs.toggleLock(menu.number))}
                   {rowItem("select", "Select chats", <CheckSquareIcon className="h-[1.125rem] w-[1.125rem]" />, () => {
                     onSelectModeChange(true);
                     setSelected([menu.number]);
@@ -432,7 +436,7 @@ export function ConversationList({
 
               {menu.view === "mute" && (
                 <>
-                  <p className="px-3 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Mute for</p>
+                  <p className="px-3 pb-1 pt-1 text-xs font-semibold text-ink-3">Mute for</p>
                   {MUTE_CHOICES.map((m) =>
                     rowItem(`mute-${m.label}`, m.label, <BellOffIcon className="h-[1.125rem] w-[1.125rem]" />, () => {
                       prefs.mute(menu.number, m.ms);
@@ -445,8 +449,8 @@ export function ConversationList({
 
               {menu.view === "labels" && (
                 <>
-                  <p className="px-3 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Labels</p>
-                  {prefs.prefs.labelDefs.length === 0 && <p className="px-3 py-2 text-sm text-slate-500 dark:text-slate-400">No labels yet. Make one below.</p>}
+                  <p className="px-3 pb-1 pt-1 text-xs font-semibold text-ink-3">Labels</p>
+                  {prefs.prefs.labelDefs.length === 0 && <p className="px-3 py-2 text-sm text-ink-3">No labels yet. Make one below.</p>}
                   {prefs.prefs.labelDefs.map((l) => {
                     const on = (prefs.prefs.chatLabels[menu.number] ?? []).includes(l.id);
                     return (
@@ -456,20 +460,20 @@ export function ConversationList({
                           role="menuitemcheckbox"
                           aria-checked={on}
                           onClick={() => prefs.toggleChatLabel(menu.number, l.id)}
-                          className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[0.9375rem] font-medium text-slate-800 hover:bg-slate-900/5 dark:text-slate-100 dark:hover:bg-white/10"
+                          className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[0.9375rem] font-medium text-ink hover:bg-raised"
                         >
                           <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: l.color }} aria-hidden />
                           <span className="min-w-0 flex-1 truncate">{l.name}</span>
-                          <span className={`flex h-5 w-5 items-center justify-center rounded-md border-2 text-[0.6875rem] ${on ? "border-[#C0272D] bg-[#C0272D] text-white" : "border-slate-300 dark:border-white/25"}`} aria-hidden>{on && "✓"}</span>
+                          <span className={`flex h-5 w-5 items-center justify-center rounded-md border-2 text-[0.6875rem] ${on ? "border-brand bg-brand text-white" : "border-ink-3"}`} aria-hidden>{on && "✓"}</span>
                         </button>
-                        <button type="button" onClick={() => prefs.removeLabel(l.id)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-900/5 dark:text-slate-400 dark:hover:bg-white/10" aria-label={`Delete label ${l.name}`}>
+                        <button type="button" onClick={() => prefs.removeLabel(l.id)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-raised" aria-label={`Delete label ${l.name}`}>
                           <TrashIcon className="h-4 w-4" />
                         </button>
                       </div>
                     );
                   })}
                   <form
-                    className="mt-1 border-t border-slate-900/5 px-2 pt-2 dark:border-white/5"
+                    className="mt-1 border-t border-line px-2 pt-2"
                     onSubmit={(e) => {
                       e.preventDefault();
                       if (!newLabel.trim()) return;
@@ -480,12 +484,12 @@ export function ConversationList({
                   >
                     <div className="flex gap-1.5" role="radiogroup" aria-label="Label colour">
                       {LABEL_COLORS.map((c) => (
-                        <button key={c} type="button" role="radio" aria-checked={labelColor === c} aria-label={`Colour ${c}`} onClick={() => setLabelColor(c)} className={`h-6 w-6 rounded-full ${labelColor === c ? "ring-2 ring-slate-900 ring-offset-2 ring-offset-white dark:ring-white dark:ring-offset-[#17181c]" : ""}`} style={{ background: c }} />
+                        <button key={c} type="button" role="radio" aria-checked={labelColor === c} aria-label={`Colour ${c}`} onClick={() => setLabelColor(c)} className={`h-6 w-6 rounded-full ${labelColor === c ? "ring-2 ring-ink ring-offset-2 ring-offset-surface" : ""}`} style={{ background: c }} />
                       ))}
                     </div>
                     <div className="mt-2 flex gap-2">
-                      <input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} maxLength={24} placeholder="New label" aria-label="New label name" className="min-w-0 flex-1 rounded-xl border border-slate-900/10 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-[#C0272D]/40 dark:border-white/10 dark:bg-white/5 dark:text-slate-50" />
-                      <button type="submit" disabled={!newLabel.trim()} className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-b from-[#e0555c] to-[#C0272D] text-white disabled:opacity-40" aria-label="Add label">
+                      <input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} maxLength={24} placeholder="New label" aria-label="New label name" className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 py-2 text-base text-ink outline-none focus:border-ink" />
+                      <button type="submit" disabled={!newLabel.trim()} className="flex h-10 w-10 items-center justify-center rounded-full bg-brand text-white disabled:opacity-40" aria-label="Add label">
                         <PlusIcon className="h-4 w-4" />
                       </button>
                     </div>

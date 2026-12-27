@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import { SURFACE_COLOR } from "@/lib/theme";
 
 // Per-device display preferences (like WhatsApp's Settings > Chats). Kept in
 // localStorage: they describe this screen, not the person, so a phone and a
@@ -138,6 +139,16 @@ export function applySettings(settings: Settings) {
   root.dataset.textSize = settings.textSize;
   root.dataset.wallpaper = settings.wallpaper;
   root.dataset.bubble = settings.bubbleTheme;
+  applyThemeColor(settings.theme);
+}
+
+// Colours the browser's own bars. app/layout.tsx renders one tag per system
+// scheme; a theme picked by hand wins over both, and "system" puts each tag
+// back to its own colour.
+export function applyThemeColor(theme: ThemeSetting) {
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((tag) => {
+    tag.content = SURFACE_COLOR[theme === "system" ? (tag.media.includes("dark") ? "dark" : "light") : theme];
+  });
 }
 
 export function useSettings(): [Settings, (patch: Partial<Settings>) => void] {

@@ -70,11 +70,11 @@ export function EmojiPicker({
   }
 
   const cell =
-    "flex h-10 w-10 items-center justify-center rounded-xl text-[1.65rem] leading-none transition-transform hover:bg-slate-900/5 active:scale-125 dark:hover:bg-white/10";
+    "flex h-10 w-10 items-center justify-center rounded-xl text-[1.65rem] leading-none transition-transform hover:bg-raised active:opacity-70";
 
   return (
     <div
-      className={`flex flex-col overflow-hidden rounded-3xl border border-white/70 bg-white/95 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.35)] backdrop-blur-2xl dark:border-white/10 dark:bg-[#17181c]/95 ${className}`}
+      className={`flex flex-col overflow-hidden rounded-3xl border border-line bg-surface ${className}`}
       style={{ height }}
       role="group"
       aria-label="Emoji"
@@ -93,7 +93,7 @@ export function EmojiPicker({
               role="tab"
               aria-selected={mode === m}
               onClick={() => setMode(m)}
-              className={`flex-1 rounded-full py-1.5 text-xs font-semibold capitalize transition-all ${mode === m ? "bg-gradient-to-b from-[#e0555c] to-[#C0272D] text-white" : "bg-slate-900/5 text-slate-600 dark:bg-white/10 dark:text-slate-300"}`}
+              className={`flex-1 rounded-lg py-2 text-[0.8125rem] font-semibold capitalize transition-colors ${mode === m ? "bg-ink text-surface" : "bg-raised text-ink-2"}`}
             >
               {m}
             </button>
@@ -103,9 +103,9 @@ export function EmojiPicker({
 
       {mode === "stickers" && onSticker ? (
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 pt-2" data-testid="sticker-panel">
-          <p className="pb-1 text-[0.6875rem] font-semibold uppercase tracking-wider text-slate-400">My stickers</p>
+          <p className="pb-1 text-xs font-semibold text-ink-3">My stickers</p>
           <div className="grid grid-cols-5 gap-1.5">
-            <label className="flex aspect-square cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 text-slate-500 hover:bg-slate-900/5 dark:border-white/20 dark:text-slate-300" aria-label="Make a sticker from a photo">
+            <label className="flex aspect-square cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed border-line text-ink-3 hover:bg-raised" aria-label="Make a sticker from a photo">
               <PlusIcon className="h-6 w-6" />
               <input
                 type="file"
@@ -129,14 +129,14 @@ export function EmojiPicker({
             </label>
             {mine.map((src, i) => (
               <div key={i} className="group relative aspect-square">
-                <button type="button" onClick={() => onSticker({ dataUrl: src })} className="h-full w-full rounded-2xl bg-slate-900/[0.04] p-1 active:scale-95 dark:bg-white/[0.06]" aria-label={`Send my sticker ${i + 1}`}>
+                <button type="button" onClick={() => onSticker({ dataUrl: src })} className="h-full w-full rounded-2xl bg-raised p-1 active:opacity-70" aria-label={`Send my sticker ${i + 1}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={src} alt="" className="h-full w-full object-contain" />
                 </button>
                 <button
                   type="button"
                   onClick={() => username && setMine(deleteMySticker(username, src))}
-                  className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-slate-900/70 text-white opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+                  className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/75 text-white opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
                   aria-label={`Delete my sticker ${i + 1}`}
                 >
                   <TrashIcon className="h-3 w-3" />
@@ -144,13 +144,13 @@ export function EmojiPicker({
               </div>
             ))}
           </div>
-          {stickerError && <p className="pt-1 text-xs text-red-600 dark:text-red-400">{stickerError}</p>}
+          {stickerError && <p className="pt-1 text-xs text-brand-text">{stickerError}</p>}
           {STICKER_PACKS.map((pack) => (
             <section key={pack.id} aria-label={pack.label}>
-              <p className="pb-1 pt-3 text-[0.6875rem] font-semibold uppercase tracking-wider text-slate-400">{pack.label}</p>
+              <p className="pb-1 pt-3 text-xs font-semibold text-ink-3">{pack.label}</p>
               <div className="grid grid-cols-5 gap-1.5">
                 {pack.items.map((emoji) => (
-                  <button key={emoji} type="button" onClick={() => onSticker({ emoji })} className="flex aspect-square items-center justify-center rounded-2xl bg-slate-900/[0.04] text-[2.25rem] leading-none transition-transform hover:bg-slate-900/[0.08] active:scale-90 dark:bg-white/[0.06]" aria-label={`Send ${emoji} sticker`}>
+                  <button key={emoji} type="button" onClick={() => onSticker({ emoji })} className="flex aspect-square items-center justify-center rounded-2xl bg-raised text-[2.25rem] leading-none transition-transform hover:bg-line active:opacity-70" aria-label={`Send ${emoji} sticker`}>
                     {emoji}
                   </button>
                 ))}
@@ -161,13 +161,13 @@ export function EmojiPicker({
       ) : (
       <>
       <div className="relative shrink-0 px-3 pt-3">
-        <SearchIcon className="pointer-events-none absolute left-6 top-1/2 mt-1.5 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+        <SearchIcon className="pointer-events-none absolute left-6 top-1/2 mt-1.5 h-4 w-4 -translate-y-1/2 text-ink-3" />
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search emoji"
           aria-label="Search emoji"
-          className="block w-full rounded-full border border-slate-900/10 bg-slate-900/5 py-2 pl-9 pr-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-[#C0272D]/40 dark:border-white/10 dark:bg-white/10 dark:text-slate-50"
+          className="block w-full rounded-xl border border-transparent bg-field py-2.5 pl-9 pr-3 text-sm text-ink outline-none placeholder:text-ink-3 focus:border-ink"
         />
       </div>
 
@@ -181,8 +181,8 @@ export function EmojiPicker({
               aria-selected={active === c.id}
               aria-label={c.label}
               onClick={() => jumpTo(c.id)}
-              className={`flex h-8 min-w-0 flex-1 items-center justify-center rounded-full text-lg transition-all active:scale-90 ${
-                active === c.id ? "bg-[#C0272D]/12 shadow-[inset_0_-2px_0_#C0272D]" : "opacity-70 hover:opacity-100"
+              className={`flex h-8 min-w-0 flex-1 items-center justify-center rounded-full text-lg transition-colors active:opacity-70 ${
+                active === c.id ? "bg-raised" : "opacity-70 hover:opacity-100"
               }`}
             >
               {c.icon}
@@ -202,13 +202,13 @@ export function EmojiPicker({
               ))}
             </div>
           ) : (
-            <p className="pt-8 text-center text-sm text-slate-400">No emoji found</p>
+            <p className="pt-8 text-center text-sm text-ink-3">No emoji found</p>
           )
         ) : (
           <>
             {recent.length > 0 && (
               <section aria-label="Recently used">
-                <p className="px-1.5 pb-0.5 pt-2 text-[0.6875rem] font-semibold uppercase tracking-wider text-slate-400">Recent</p>
+                <p className="px-1.5 pb-0.5 pt-2 text-xs font-semibold text-ink-3">Recent</p>
                 <div className="flex flex-wrap">
                   {recent.map((emoji) => (
                     <button key={emoji} type="button" className={cell} onClick={() => pick(emoji)} aria-label={`Recent ${emoji}`}>
@@ -220,7 +220,7 @@ export function EmojiPicker({
             )}
             {EMOJI_CATEGORIES.map((c) => (
               <section key={c.id} ref={(el) => { sectionRefs.current[c.id] = el; }} aria-label={c.label}>
-                <p className="px-1.5 pb-0.5 pt-2 text-[0.6875rem] font-semibold uppercase tracking-wider text-slate-400">{c.label}</p>
+                <p className="px-1.5 pb-0.5 pt-2 text-xs font-semibold text-ink-3">{c.label}</p>
                 <div className="flex flex-wrap">
                   {c.items.map((e) => (
                     <button key={e.emoji + e.keywords} type="button" className={cell} onClick={() => pick(e.emoji)} aria-label={e.keywords.split(" ")[0] || e.emoji}>

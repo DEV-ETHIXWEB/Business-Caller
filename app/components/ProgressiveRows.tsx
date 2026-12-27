@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 /** Rows drawn when a list opens, and how many more each time its end nears. */
-export const ROWS_PER_STEP = 30;
+const ROWS_PER_STEP = 30;
 /** How far below the visible area to start drawing the next rows. */
 const LOOKAHEAD_PX = 1200;
 

@@ -87,31 +87,31 @@ export function MessageInfoDialog({ message, load, onClose }: { message: ThreadM
     : [];
 
   return createPortal(
-    <div className="fixed inset-0 z-[65] flex items-end justify-center bg-black/40 backdrop-blur-sm animate-[fade-in_0.15s_ease-out] lg:items-center lg:p-6" onClick={onClose}>
+    <div className="fixed inset-0 z-[65] flex items-end justify-center bg-black/40 animate-[fade-in_0.15s_ease-out] lg:items-center lg:p-6" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Message info"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-white/70 bg-white shadow-[0_-20px_50px_-15px_rgba(15,23,42,0.4)] animate-[slide-fade-in_0.2s_ease-out] dark:border-white/10 dark:bg-[#17181c] lg:max-w-md lg:rounded-3xl"
+        className="flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-surface shadow-sheet animate-[slide-fade-in_0.2s_ease-out] lg:max-w-md lg:rounded-3xl"
       >
         <div className="flex items-center justify-between px-5 pb-2 pt-4">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Message info</h2>
-          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-900/5 dark:text-slate-300 dark:hover:bg-white/10" aria-label="Close">
+          <h2 className="title-wide text-xl text-ink">Message info</h2>
+          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full text-ink-3 hover:bg-raised" aria-label="Close">
             <CloseIcon className="h-4 w-4" />
           </button>
         </div>
-        <p className="mx-5 mb-3 line-clamp-3 rounded-xl bg-slate-900/5 px-3 py-2 text-sm text-slate-600 [overflow-wrap:anywhere] dark:bg-white/5 dark:text-slate-300">
+        <p className="mx-5 mb-3 line-clamp-3 rounded-xl bg-raised px-3 py-2 text-sm text-ink-2 [overflow-wrap:anywhere]">
           {message.body || (message.media?.length ? "Attachment" : "Message")}
         </p>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-          {error && <p className="py-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
-          {!info && !error && <p className="py-4 text-sm text-slate-400">Loading from Twilio…</p>}
-          <dl className="divide-y divide-slate-900/5 dark:divide-white/5">
+          {error && <p className="py-4 text-sm text-brand-text">{error}</p>}
+          {!info && !error && <p className="py-4 text-sm text-ink-3">Loading from Twilio…</p>}
+          <dl className="divide-y divide-line">
             {rows.map(([k, v]) => (
               <div key={k} className="flex items-baseline justify-between gap-4 py-2.5">
-                <dt className="shrink-0 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{k}</dt>
-                <dd className="min-w-0 text-right text-sm text-slate-800 [overflow-wrap:anywhere] dark:text-slate-100">{v}</dd>
+                <dt className="shrink-0 text-xs font-medium text-ink-3">{k}</dt>
+                <dd className="min-w-0 text-right text-sm text-ink [overflow-wrap:anywhere]">{v}</dd>
               </div>
             ))}
           </dl>

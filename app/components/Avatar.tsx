@@ -1,27 +1,14 @@
 import Image from "next/image";
 
-// Kept strictly within the app's red/black/white/cream palette - no
-// off-brand hues - while still varying enough (crimson, maroon, charcoal,
-// near-black) that different people are easy to tell apart at a glance.
-// Picked deterministically per name/number below, the same way
-// Gmail/Google Voice color initial avatars.
+// Flat colours from the brand's own range, deep enough that white initials
+// read clearly on every one. Picked deterministically per name, so the same
+// person always looks the same.
 const PALETTE = [
-  "from-[#e0555c] to-[#C0272D]", // brand crimson
-  "from-[#C0272D] to-[#7a1620]", // deep crimson / maroon
-  "from-[#b0413a] to-[#5c1b1b]", // muted brick red
-  "from-slate-600 to-slate-900", // charcoal
-  "from-slate-800 to-black", // near-black
-];
-
-// A colored glow to match each palette entry, used only on the preset
-// avatars (see below) - initials avatars stay flat/cheap since they can
-// appear dozens of times in a list.
-const GLOW = [
-  "shadow-[0_0_0_1px_rgba(255,255,255,0.35),0_0_14px_-3px_rgba(224,85,92,0.9)]",
-  "shadow-[0_0_0_1px_rgba(255,255,255,0.35),0_0_14px_-3px_rgba(192,39,45,0.9)]",
-  "shadow-[0_0_0_1px_rgba(255,255,255,0.35),0_0_14px_-3px_rgba(176,65,58,0.9)]",
-  "shadow-[0_0_0_1px_rgba(255,255,255,0.3),0_0_14px_-3px_rgba(100,116,139,0.8)]",
-  "shadow-[0_0_0_1px_rgba(255,255,255,0.3),0_0_14px_-3px_rgba(192,39,45,0.55)]",
+  "bg-[#b3262c]", // crimson
+  "bg-[#6e1a24]", // maroon
+  "bg-[#96483b]", // brick
+  "bg-[#4b4e58]", // graphite
+  "bg-[#24262c]", // near-black
 ];
 
 export const PRESET_COUNT = PALETTE.length;
@@ -33,24 +20,12 @@ function presetIndex(photoUrl: string | undefined): number | null {
   return index >= 0 && index < PALETTE.length ? index : null;
 }
 
-// A low-poly, faceted take on a person glyph for the preset avatars - each
-// triangle/quad is the same shape lit from the top-left at a different
-// opacity, the way a cut gemstone reads as one form built from many facets.
-// Purely geometric (no photography, no per-preset asset files), so it
-// stays crisp and on-brand at any size.
-function FacetedPersonIcon({ className }: { className?: string }) {
+// The glyph for the preset avatars.
+function PersonGlyph({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className}>
-      <g fill="currentColor">
-        <polygon points="12,8 12,3.7 15.72,5.85" opacity="0.95" />
-        <polygon points="12,8 15.72,5.85 15.72,10.15" opacity="0.55" />
-        <polygon points="12,8 15.72,10.15 12,12.3" opacity="0.3" />
-        <polygon points="12,8 12,12.3 8.28,10.15" opacity="0.45" />
-        <polygon points="12,8 8.28,10.15 8.28,5.85" opacity="0.75" />
-        <polygon points="12,8 8.28,5.85 12,3.7" opacity="0.6" />
-        <polygon points="3,21 12,21 12,12.5 8,14" opacity="0.85" />
-        <polygon points="21,21 12,21 12,12.5 16,14" opacity="0.55" />
-      </g>
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor">
+      <circle cx="12" cy="8.25" r="4.25" />
+      <path d="M3.5 21c.6-4.6 4-7 8.5-7s7.9 2.4 8.5 7z" />
     </svg>
   );
 }
@@ -78,9 +53,9 @@ function initialsFor(label: string): string {
 }
 
 const SIZE_CLASSES: Record<"sm" | "md" | "lg" | "xl", string> = {
-  sm: "h-7 w-7 text-[0.625rem]",
+  sm: "h-7 w-7 text-[0.6875rem]",
   md: "h-9 w-9 text-xs",
-  lg: "h-12 w-12 text-sm",
+  lg: "h-11 w-11 text-sm",
   xl: "h-20 w-20 text-xl",
 };
 
@@ -101,14 +76,10 @@ export function Avatar({
   if (preset !== null) {
     return (
       <span
-        className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br text-white ${PALETTE[preset]} ${GLOW[preset]} ${sizeClass} ${className}`}
+        className={`inline-flex shrink-0 items-center justify-center rounded-full text-white ${PALETTE[preset]} ${sizeClass} ${className}`}
         aria-hidden
       >
-        {/* Glossy top-left highlight, like light hitting a glass sphere. */}
-        <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_22%,rgba(255,255,255,0.55),transparent_58%)]" />
-        <FacetedPersonIcon className="relative h-[60%] w-[60%] drop-shadow-[0_1px_3px_rgba(0,0,0,0.35)]" />
-        {/* Slow diagonal light sweep - a subtle "holographic foil" touch. */}
-        <span className="avatar-shimmer pointer-events-none absolute inset-y-0 -left-full w-1/3 bg-gradient-to-r from-transparent via-white/50 to-transparent" />
+        <PersonGlyph className="h-[56%] w-[56%]" />
       </span>
     );
   }
@@ -117,7 +88,7 @@ export function Avatar({
     const px = size === "xl" ? 80 : size === "lg" ? 48 : size === "md" ? 36 : 28;
     return (
       <span
-        className={`inline-block shrink-0 overflow-hidden rounded-full ring-2 ring-white/70 dark:ring-white/10 ${sizeClass} ${className}`}
+        className={`inline-block shrink-0 overflow-hidden rounded-full ${sizeClass} ${className}`}
       >
         <Image
           src={photoUrl}
@@ -131,10 +102,14 @@ export function Avatar({
     );
   }
 
-  const gradient = PALETTE[hashSeed(label) % PALETTE.length];
+  // Someone you have saved gets a colour; a bare number stays neutral, so a
+  // list shows at a glance which calls are from people you know.
+  const tone = label.trim().startsWith("+")
+    ? "bg-raised text-ink-2"
+    : `${PALETTE[hashSeed(label) % PALETTE.length]} text-white`;
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-b font-semibold text-white ring-2 ring-white/70 dark:ring-white/10 ${gradient} ${sizeClass} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold tabular-nums ${tone} ${sizeClass} ${className}`}
       aria-hidden
     >
       {initialsFor(label)}

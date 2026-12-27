@@ -38,10 +38,10 @@ const MAX_SMS_LENGTH = 1600;
 
 
 const ROUND_BUTTON =
-  "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#e0555c] to-[#C0272D] text-white shadow-[0_8px_18px_-8px_rgba(192,39,45,0.7)] transition-all active:scale-90 disabled:opacity-40 disabled:shadow-none";
+  "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white transition-colors active:opacity-70 disabled:opacity-40 disabled:shadow-none";
 
 const PILL_ICON =
-  "flex h-11 w-10 shrink-0 items-center justify-center rounded-full text-slate-500 transition-all active:scale-90 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200";
+  "flex h-11 w-10 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors active:opacity-70 hover:text-ink-2";
 
 export function Composer({
   value,
@@ -342,20 +342,20 @@ export function Composer({
     return (
       <div className="relative">
         <div className="flex items-center gap-2" role="group" aria-label="Recording a voice message">
-          <button type="button" onClick={() => void finish(false)} className={`${PILL_ICON} !h-11 !w-11 rounded-full bg-slate-900/5 dark:bg-white/10`} aria-label="Cancel recording">
+          <button type="button" onClick={() => void finish(false)} className={`${PILL_ICON} !h-11 !w-11 rounded-full bg-raised`} aria-label="Cancel recording">
             <TrashIcon className="h-5 w-5" />
           </button>
-          <div className="flex h-11 min-w-0 flex-1 items-center gap-3 rounded-3xl border border-slate-900/10 bg-white/90 px-4 dark:border-white/10 dark:bg-white/10">
-            <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-[#C0272D]" aria-hidden />
-            <span className="w-10 shrink-0 text-sm font-semibold tabular-nums text-slate-800 dark:text-slate-100" aria-live="off">
+          <div className="flex h-11 min-w-0 flex-1 items-center gap-3 rounded-3xl border border-line bg-surface px-4">
+            <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-brand" aria-hidden />
+            <span className="w-10 shrink-0 text-sm font-semibold tabular-nums text-ink" aria-live="off">
               {formatClock(recording.seconds)}
             </span>
             <div className="flex h-7 min-w-0 flex-1 items-center justify-end gap-[2px] overflow-hidden" aria-hidden>
               {bars.map((l, i) => (
-                <span key={i} className="w-[3px] shrink-0 rounded-full bg-[#C0272D]/70" style={{ height: `${Math.max(12, Math.round(l * 100))}%` }} />
+                <span key={i} className="w-[3px] shrink-0 rounded-full bg-brand/70" style={{ height: `${Math.max(12, Math.round(l * 100))}%` }} />
               ))}
             </div>
-            <span className="shrink-0 text-[0.6875rem] text-slate-400">max {formatClock(MAX_VOICE_SECONDS)}</span>
+            <span className="shrink-0 text-[0.6875rem] text-ink-3">max {formatClock(MAX_VOICE_SECONDS)}</span>
           </div>
           <button type="button" onClick={() => void finish(true)} className={ROUND_BUTTON} aria-label="Send voice message">
             <SendIcon className="h-5 w-5" />
@@ -367,18 +367,18 @@ export function Composer({
 
   return (
     <div ref={rootRef} className="relative">
-      {shownError && <p className="px-2 pb-1.5 text-xs text-red-600 dark:text-red-400">{shownError}</p>}
+      {shownError && <p className="px-2 pb-1.5 text-xs text-brand-text">{shownError}</p>}
 
       {banner && (
         <div
-          className="mb-2 flex items-center gap-2 rounded-2xl border border-slate-900/10 bg-white/80 py-1.5 pl-3 pr-1.5 animate-[slide-fade-in_0.18s_ease-out] dark:border-white/10 dark:bg-white/[0.06]"
+          className="mb-2 flex items-center gap-2 rounded-2xl border border-line bg-surface py-1.5 pl-3 pr-1.5 animate-[slide-fade-in_0.18s_ease-out]"
           role="group"
           aria-label={banner.kind === "reply" ? "Replying" : "Editing"}
         >
-          <span className="h-9 w-1 shrink-0 rounded-full bg-[#C0272D]" aria-hidden />
+          <span className="h-9 w-1 shrink-0 rounded-full bg-brand" aria-hidden />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold text-[#C0272D] dark:text-[#ff6b72]">{banner.title}</p>
-            <p className="truncate text-[0.8125rem] text-slate-600 dark:text-slate-300">{banner.text}</p>
+            <p className="truncate text-xs font-semibold text-brand-text">{banner.title}</p>
+            <p className="truncate text-[0.8125rem] text-ink-2">{banner.text}</p>
           </div>
           <button type="button" onClick={onCancelBanner} className={`${PILL_ICON} !h-9 !w-9`} aria-label={banner.kind === "reply" ? "Cancel reply" : "Cancel editing"}>
             <CloseIcon className="h-4 w-4" />
@@ -387,7 +387,7 @@ export function Composer({
       )}
 
       {(attachments.length > 0 || preparing) && (
-        <div className="mb-2 rounded-2xl border border-slate-900/10 bg-white/80 p-2 animate-[slide-fade-in_0.2s_ease-out] dark:border-white/10 dark:bg-white/[0.06]" role="group" aria-label="Attachments">
+        <div className="mb-2 rounded-2xl border border-line bg-surface p-2 animate-[slide-fade-in_0.2s_ease-out]" role="group" aria-label="Attachments">
           <div className="flex gap-2 overflow-x-auto px-1 pb-1 pt-2">
             {attachments.map((a) => (
               <div key={a.id} className="relative shrink-0">
@@ -395,24 +395,24 @@ export function Composer({
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={a.previewUrl} alt="Picture to send" className="h-16 w-16 rounded-xl object-cover" />
                 ) : (
-                  <div className="flex h-16 w-16 flex-col items-center justify-center gap-0.5 rounded-xl bg-slate-900/[0.06] text-slate-600 dark:bg-white/10 dark:text-slate-300" aria-label={mediaKindLabel(a)}>
+                  <div className="flex h-16 w-16 flex-col items-center justify-center gap-0.5 rounded-xl bg-raised text-ink-2" aria-label={mediaKindLabel(a)}>
                     {a.kind === "video" ? <VideoIcon className="h-6 w-6" /> : a.kind === "audio" ? <MusicIcon className="h-6 w-6" /> : <FileIcon className="h-6 w-6" />}
-                    <span className="text-[0.625rem] font-semibold">{mediaKindLabel(a).split(" ")[0]}</span>
+                    <span className="text-[0.6875rem] font-semibold">{mediaKindLabel(a).split(" ")[0]}</span>
                   </div>
                 )}
                 <button
                   type="button"
                   onClick={() => setAttachments((cur) => cur.filter((x) => x.id !== a.id))}
-                  className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-slate-900/80 text-white active:scale-90"
+                  className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/75 text-white active:opacity-70"
                   aria-label={`Remove ${mediaKindLabel(a)}`}
                 >
                   <CloseIcon className="h-3 w-3" />
                 </button>
               </div>
             ))}
-            {preparing && <div className="flex h-16 w-16 shrink-0 animate-pulse items-center justify-center rounded-xl bg-slate-900/[0.06] text-xs text-slate-500 dark:bg-white/10">Preparing</div>}
+            {preparing && <div className="flex h-16 w-16 shrink-0 animate-pulse items-center justify-center rounded-xl bg-raised text-xs text-ink-3">Preparing</div>}
           </div>
-          <p className="mt-1 px-1 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 px-1 text-xs text-ink-3">
             {attachments.length > 1 ? `${attachments.length} files` : "Ready to send"}. Add a caption below if you like.
           </p>
         </div>
@@ -426,34 +426,33 @@ export function Composer({
 
       {attachOpen && (
         <div
-          className="absolute bottom-full right-0 z-20 mb-2 w-[min(19rem,100%)] overflow-hidden rounded-3xl border border-white/70 bg-white p-2.5 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.35)] animate-[pop-in_0.18s_ease-out] dark:border-white/10 dark:bg-[#17181c]"
+          className="absolute bottom-full right-0 z-20 mb-2 w-[min(19rem,100%)] overflow-hidden rounded-3xl border border-line bg-surface p-2.5 shadow-pop animate-[pop-in_0.18s_ease-out]"
           role="menu"
           aria-label="Attach"
         >
           <div className="grid grid-cols-3 gap-1">
             {(
               [
-                { key: "photo", label: "Photo", icon: <ImageIcon className="h-5 w-5" />, tone: "from-[#e0555c] to-[#C0272D]", run: () => choose("image/*") },
-                ...(!isDesktop ? [{ key: "camera", label: "Camera", icon: <CameraIcon className="h-5 w-5" />, tone: "from-slate-700 to-slate-950", run: () => cameraRef.current?.click() }] : []),
-                { key: "video", label: "Video", icon: <VideoIcon className="h-5 w-5" />, tone: "from-[#b0413a] to-[#5c1b1b]", run: () => choose("video/mp4,video/quicktime,video/3gpp,.mp4,.mov,.3gp") },
-                { key: "audio", label: "Audio", icon: <MusicIcon className="h-5 w-5" />, tone: "from-slate-600 to-slate-900", run: () => choose("audio/*,.mp3,.m4a,.wav,.ogg,.amr") },
-                { key: "document", label: "Document", icon: <FileIcon className="h-5 w-5" />, tone: "from-[#C0272D] to-[#7a1620]", run: () => choose("application/pdf,.pdf,text/vcard,.vcf") },
-                { key: "gif", label: "GIF", icon: <ImageIcon className="h-5 w-5" />, tone: "from-slate-800 to-black", run: () => choose("image/gif,.gif") },
-                { key: "location", label: "Location", icon: <MapPinIcon className="h-5 w-5" />, tone: "from-[#e0555c] to-[#C0272D]", run: () => onAction("location") },
-                { key: "contact", label: "Contact", icon: <UserCardIcon className="h-5 w-5" />, tone: "from-slate-700 to-slate-950", run: () => onAction("contact") },
-                { key: "poll", label: "Poll", icon: <PollIcon className="h-5 w-5" />, tone: "from-[#b0413a] to-[#5c1b1b]", run: () => onAction("poll") },
-                { key: "event", label: "Event", icon: <CalendarIcon className="h-5 w-5" />, tone: "from-slate-600 to-slate-900", run: () => onAction("event") },
+                { key: "photo", label: "Photo", icon: <ImageIcon className="h-5 w-5" />, run: () => choose("image/*") },
+                ...(!isDesktop ? [{ key: "camera", label: "Camera", icon: <CameraIcon className="h-5 w-5" />, run: () => cameraRef.current?.click() }] : []),
+                { key: "video", label: "Video", icon: <VideoIcon className="h-5 w-5" />, run: () => choose("video/mp4,video/quicktime,video/3gpp,.mp4,.mov,.3gp") },
+                { key: "audio", label: "Audio", icon: <MusicIcon className="h-5 w-5" />, run: () => choose("audio/*,.mp3,.m4a,.wav,.ogg,.amr") },
+                { key: "document", label: "Document", icon: <FileIcon className="h-5 w-5" />, run: () => choose("application/pdf,.pdf,text/vcard,.vcf") },
+                { key: "gif", label: "GIF", icon: <ImageIcon className="h-5 w-5" />, run: () => choose("image/gif,.gif") },
+                { key: "location", label: "Location", icon: <MapPinIcon className="h-5 w-5" />, run: () => onAction("location") },
+                { key: "contact", label: "Contact", icon: <UserCardIcon className="h-5 w-5" />, run: () => onAction("contact") },
+                { key: "poll", label: "Poll", icon: <PollIcon className="h-5 w-5" />, run: () => onAction("poll") },
+                { key: "event", label: "Event", icon: <CalendarIcon className="h-5 w-5" />, run: () => onAction("event") },
                 {
                   key: "sticker",
                   label: "Sticker",
                   icon: <StickerIcon className="h-5 w-5" />,
-                  tone: "from-[#C0272D] to-[#7a1620]",
                   run: () => {
                     setEmojiMode("stickers");
                     setEmojiOpen(true);
                   },
                 },
-              ] as { key: string; label: string; icon: React.ReactNode; tone: string; run: () => void }[]
+              ] as { key: string; label: string; icon: React.ReactNode; run: () => void }[]
             ).map((it) => (
               <button
                 key={it.key}
@@ -463,9 +462,9 @@ export function Composer({
                   setAttachOpen(false);
                   it.run();
                 }}
-                className="flex flex-col items-center gap-1.5 rounded-2xl px-1 py-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-900/5 active:scale-95 dark:text-slate-200 dark:hover:bg-white/10"
+                className="flex flex-col items-center gap-1.5 rounded-2xl px-1 py-2.5 text-xs font-medium text-ink-2 transition-colors hover:bg-raised active:opacity-70"
               >
-                <span className={`flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-b text-white shadow-[0_6px_14px_-6px_rgba(15,23,42,0.5)] ${it.tone}`}>{it.icon}</span>
+                <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-raised text-ink">{it.icon}</span>
                 {it.label}
               </button>
             ))}
@@ -478,7 +477,7 @@ export function Composer({
           role="menu"
           aria-label="Formatting"
           onMouseDown={(e) => e.preventDefault()}
-          className="absolute bottom-full right-12 z-20 mb-2 flex flex-wrap gap-1 rounded-2xl border border-white/70 bg-white p-1.5 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.35)] animate-[pop-in_0.15s_ease-out] dark:border-white/10 dark:bg-[#17181c]"
+          className="absolute bottom-full right-12 z-20 mb-2 flex flex-wrap gap-1 rounded-2xl border border-line bg-surface p-1.5 shadow-pop animate-[pop-in_0.15s_ease-out]"
         >
           {(
             [
@@ -492,7 +491,7 @@ export function Composer({
               ["code", "Code block", <span key="c">{"{ }"}</span>],
             ] as [FormatKind, string, React.ReactNode][]
           ).map(([kind, label, glyph]) => (
-            <button key={kind} type="button" role="menuitem" onClick={() => format(kind)} aria-label={label} title={label} className="flex h-9 w-9 items-center justify-center rounded-xl text-sm text-slate-700 hover:bg-slate-900/5 active:scale-90 dark:text-slate-200 dark:hover:bg-white/10">
+            <button key={kind} type="button" role="menuitem" onClick={() => format(kind)} aria-label={label} title={label} className="flex h-9 w-9 items-center justify-center rounded-xl text-sm text-ink-2 hover:bg-raised active:opacity-70">
               {glyph}
             </button>
           ))}
@@ -503,7 +502,7 @@ export function Composer({
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" aria-label="Take a photo" onChange={(e) => { void addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
 
       <form onSubmit={submit} className="flex items-end gap-2">
-        <div className="relative flex min-w-0 flex-1 items-end rounded-3xl border border-slate-900/10 bg-white/90 shadow-[inset_0_1px_3px_rgba(15,23,42,0.06)] focus-within:border-[#C0272D]/40 dark:border-white/10 dark:bg-white/10">
+        <div className="relative flex min-w-0 flex-1 items-end rounded-3xl border border-line bg-surface focus-within:border-brand/40">
           <button
             type="button"
             onClick={toggleEmoji}
@@ -559,7 +558,7 @@ export function Composer({
             rows={1}
             maxLength={MAX_SMS_LENGTH}
             placeholder={attachments.length ? "Add a caption" : "Message"}
-            className="block max-h-[120px] min-h-[44px] min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-[10px] text-base leading-snug text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-50 dark:placeholder:text-slate-500"
+            className="block max-h-[120px] min-h-[44px] min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-[10px] text-base leading-snug text-ink outline-none placeholder:text-ink-3"
             aria-label="Message"
           />
           {hasSelection && (
@@ -590,7 +589,7 @@ export function Composer({
             <PaperclipIcon className="h-[1.375rem] w-[1.375rem]" />
           </button>
           {value.length > MAX_SMS_LENGTH - 200 && (
-            <span className="pointer-events-none absolute -top-4 right-3 text-[0.625rem] text-slate-400">
+            <span className="pointer-events-none absolute -top-4 right-3 text-[0.6875rem] text-ink-3">
               {value.length}/{MAX_SMS_LENGTH}
             </span>
           )}

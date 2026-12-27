@@ -12,7 +12,7 @@ function markText(plain: string, highlight: string | undefined, key: string): Re
   for (let idx = lower.indexOf(needle); idx !== -1; idx = lower.indexOf(needle, at)) {
     if (idx > at) out.push(plain.slice(at, idx));
     out.push(
-      <mark key={`${key}-${idx}`} className="rounded bg-yellow-300/80 px-0.5 text-slate-900">
+      <mark key={`${key}-${idx}`} className="rounded bg-yellow-300 px-0.5 text-black">
         {plain.slice(idx, idx + needle.length)}
       </mark>,
     );
@@ -50,7 +50,7 @@ export function InlineNodes({ nodes, highlight, keyPrefix = "i" }: { nodes: Inli
             );
           case "mono":
             return (
-              <code key={key} className="rounded bg-black/10 px-1 py-px font-mono text-[0.9em] dark:bg-white/10">
+              <code key={key} className="rounded bg-black/10 px-1 py-px font-mono text-[0.9em]">
                 {markText(n.v, highlight, key)}
               </code>
             );

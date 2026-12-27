@@ -33,7 +33,7 @@ function Lightbox({ src, onClose }: { src: string; onClose: () => void }) {
           href={src}
           download
           onClick={(e) => e.stopPropagation()}
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition-all active:scale-90"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white transition-colors active:opacity-70"
           aria-label="Download picture"
         >
           <DownloadIcon className="h-5 w-5" />
@@ -41,7 +41,7 @@ function Lightbox({ src, onClose }: { src: string; onClose: () => void }) {
         <button
           type="button"
           onClick={onClose}
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition-all active:scale-90"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white transition-colors active:opacity-70"
           aria-label="Close picture"
         >
           <CloseIcon className="h-5 w-5" />
@@ -69,7 +69,7 @@ function ImageMessage({ media }: { media: ThreadMedia }) {
         aria-label="Open picture"
       >
         {broken ? (
-          <span className="flex h-24 w-40 items-center justify-center bg-slate-900/10 text-xs text-slate-500">Picture unavailable</span>
+          <span className="flex h-24 w-40 items-center justify-center bg-raised text-xs text-ink-3">Picture unavailable</span>
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -100,7 +100,7 @@ export function MediaView({ media, out, deferred = false }: { media: ThreadMedia
           e.stopPropagation();
           setLoaded(true);
         }}
-        className={`flex h-24 min-w-[11rem] items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold ${out ? "bg-white/15 text-white" : "bg-slate-900/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200"}`}
+        className={`flex h-24 min-w-[11rem] items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold ${out ? "bg-white/15 text-white" : "bg-ink/[0.06] text-ink-2"}`}
         aria-label={`Load ${label}`}
       >
         <DownloadCloudIcon className="h-5 w-5" />
@@ -131,7 +131,7 @@ export function MediaView({ media, out, deferred = false }: { media: ThreadMedia
       target="_blank"
       rel="noopener noreferrer"
       onClick={(e) => e.stopPropagation()}
-      className={`flex min-w-[11rem] items-center gap-3 rounded-xl px-3 py-2.5 ${out ? "bg-white/15 text-white" : "bg-slate-900/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200"}`}
+      className={`flex min-w-[11rem] items-center gap-3 rounded-xl px-3 py-2.5 ${out ? "bg-white/15 text-white" : "bg-ink/[0.06] text-ink-2"}`}
     >
       {isCard ? <UserCardIcon className="h-7 w-7 shrink-0" /> : <FileIcon className="h-7 w-7 shrink-0" />}
       <span className="min-w-0">
