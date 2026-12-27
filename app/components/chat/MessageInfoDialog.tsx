@@ -1,5 +1,6 @@
 "use client";
 
+import { Layer } from "../Layer";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ThreadMessage } from "@/lib/messageThread";
@@ -87,13 +88,14 @@ export function MessageInfoDialog({ message, load, onClose }: { message: ThreadM
     : [];
 
   return createPortal(
-    <div className="fixed inset-0 z-[65] flex items-end justify-center bg-black/40 animate-[fade-in_0.15s_ease-out] lg:items-center lg:p-6" onClick={onClose}>
+    <Layer className="fixed inset-0 z-[65] flex items-end justify-center bg-black/40 anim-fade lg:items-center lg:p-6" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Message info"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-surface shadow-sheet animate-[slide-fade-in_0.2s_ease-out] lg:max-w-md lg:rounded-3xl"
+        data-panel
+        className="flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-surface shadow-sheet anim-sheet lg:anim-dialog lg:max-w-md lg:rounded-3xl"
       >
         <div className="flex items-center justify-between px-5 pb-2 pt-4">
           <h2 className="title-wide text-xl text-ink">Message info</h2>
@@ -104,7 +106,7 @@ export function MessageInfoDialog({ message, load, onClose }: { message: ThreadM
         <p className="mx-5 mb-3 line-clamp-3 rounded-xl bg-raised px-3 py-2 text-sm text-ink-2 [overflow-wrap:anywhere]">
           {message.body || (message.media?.length ? "Attachment" : "Message")}
         </p>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-[max(1.25rem,var(--inset-bottom))]">
           {error && <p className="py-4 text-sm text-brand-text">{error}</p>}
           {!info && !error && <p className="py-4 text-sm text-ink-3">Loading from Twilio…</p>}
           <dl className="divide-y divide-line">
@@ -117,7 +119,7 @@ export function MessageInfoDialog({ message, load, onClose }: { message: ThreadM
           </dl>
         </div>
       </div>
-    </div>,
+    </Layer>,
     document.body,
   );
 }

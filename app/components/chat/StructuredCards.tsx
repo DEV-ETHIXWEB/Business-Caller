@@ -31,7 +31,7 @@ export function PollCard({ poll, votes, out, onVote }: { poll: PollData; votes: 
                 e.stopPropagation();
                 onVote?.(i + 1);
               }}
-              className="relative block w-full overflow-hidden rounded-lg border border-current/25 px-2.5 py-1.5 text-left text-[0.8125rem] transition-transform active:opacity-70"
+              className="relative block w-full overflow-hidden rounded-lg border border-current/25 px-2.5 py-1.5 text-left text-[0.8125rem] press-wide"
               aria-label={`${option}: ${counts[i]} vote${counts[i] === 1 ? "" : "s"}`}
             >
               <span className={`absolute inset-y-0 left-0 ${out ? "bg-white/30" : "bg-brand-soft"}`} style={{ width: `${pct}%` }} aria-hidden />
@@ -75,7 +75,7 @@ export function EventCard({ event, votes, out, onRsvp }: { event: EventData; vot
               e.stopPropagation();
               onRsvp?.(a);
             }}
-            className="flex-1 rounded-lg border border-current/25 px-2 py-1 text-[0.75rem] font-semibold transition-transform active:opacity-70"
+            className="flex-1 rounded-lg border border-current/25 px-2 py-1 text-[0.75rem] font-semibold press-wide"
           >
             {a.charAt(0) + a.slice(1).toLowerCase()} {counts[a.toLowerCase() as "yes" | "no" | "maybe"]}
           </button>
@@ -151,7 +151,7 @@ export function ContactCardView({
             e.stopPropagation();
             onMessage();
           }}
-          className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-current/25 px-2 py-1 text-[0.75rem] font-semibold active:opacity-70"
+          className="press-wide flex flex-1 items-center justify-center gap-1 rounded-lg border border-current/25 px-2 py-1 text-[0.75rem] font-semibold"
         >
           <MessageIcon className="h-3.5 w-3.5" /> Message
         </button>
@@ -162,7 +162,7 @@ export function ContactCardView({
               e.stopPropagation();
               onSave();
             }}
-            className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-current/25 px-2 py-1 text-[0.75rem] font-semibold active:opacity-70"
+            className="press-wide flex flex-1 items-center justify-center gap-1 rounded-lg border border-current/25 px-2 py-1 text-[0.75rem] font-semibold"
           >
             <PlusIcon className="h-3.5 w-3.5" /> Save
           </button>

@@ -9,7 +9,7 @@ export function LoadFailed({ what, onRetry }: { what: string; onRetry: () => voi
       <button
         type="button"
         onClick={onRetry}
-        className="rounded-lg bg-raised px-4 py-2.5 text-[0.8125rem] font-semibold text-ink transition-colors hover:bg-line active:bg-line"
+        className="rounded-lg bg-raised px-4 py-2.5 text-[0.8125rem] font-semibold text-ink press hover:bg-line active:bg-line"
       >
         Try again
       </button>

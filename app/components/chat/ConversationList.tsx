@@ -1,9 +1,11 @@
 "use client";
 
+import { Layer } from "../Layer";
 import { prettyPhone } from "@/lib/phone";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Avatar } from "../Avatar";
+import { ListPlaceholder } from "../ListPlaceholder";
 import { ProgressiveRows } from "../ProgressiveRows";
 import { LockIcon, ArchiveIcon, BanIcon, BellIcon, BellOffIcon, CameraIcon, CheckSquareIcon, DotsIcon, MailIcon, MicIcon, PaperclipIcon, PinIcon, PlusIcon, StarIcon, TagIcon, TrashIcon } from "../icons";
 import { FOREVER, type ChatPrefsApi } from "@/lib/chatPrefs";
@@ -238,7 +240,7 @@ export function ConversationList({
             { key: "mute", label: "Mute", icon: <BellOffIcon className="h-[1.125rem] w-[1.125rem]" />, run: () => bulk((n) => prefs.mute(n, FOREVER)) },
             { key: "read", label: "Mark as read", icon: <CheckSquareIcon className="h-[1.125rem] w-[1.125rem]" />, run: () => bulk((n) => prefs.markRead(n)) },
           ].map((b) => (
-            <button key={b.key} type="button" disabled={!selected.length} onClick={b.run} aria-label={b.label} title={b.label} className="flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-raised active:opacity-70 disabled:opacity-30">
+            <button key={b.key} type="button" disabled={!selected.length} onClick={b.run} aria-label={b.label} title={b.label} className="flex h-9 w-9 items-center justify-center rounded-full text-ink-2 press hover:bg-raised disabled:opacity-30">
               {b.icon}
             </button>
           ))}
@@ -250,7 +252,7 @@ export function ConversationList({
               onSelectModeChange(false);
             }}
             aria-label="Delete selected chats"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-brand-text transition-colors hover:bg-brand-soft active:opacity-70 disabled:opacity-30"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-brand-text press hover:bg-brand-soft disabled:opacity-30"
           >
             <TrashIcon className="h-[1.125rem] w-[1.125rem]" />
           </button>
@@ -262,7 +264,7 @@ export function ConversationList({
 
       <div className="-mx-4 mt-3 min-h-0 flex-1 overflow-y-auto border-t border-line pb-24 lg:-ml-6 lg:mr-0 lg:-mb-6 lg:rounded-bl-3xl lg:pb-4" role="list" aria-label="Conversations">
         {filter === "all" && !q && extraRows}
-        {loading && conversations.length === 0 && <p className="p-4 text-center text-sm text-ink-3">Loading…</p>}
+        {loading && conversations.length === 0 && <ListPlaceholder />}
         {!loading && visible.length === 0 && (
           <p className="p-6 text-center text-sm text-ink-3">
             {conversations.length === 0
@@ -284,7 +286,7 @@ export function ConversationList({
                           : "No conversations match."}
           </p>
         )}
-        <ProgressiveRows key={`${filter}|${q}`} items={visible} rowKey={(c) => c.number}>
+        <ProgressiveRows query={`${filter}|${q}`} items={visible} rowKey={(c) => c.number}>
         {(c) => {
           const name = nameFor(c.number);
           const unread = prefs.isUnread(c);
@@ -373,7 +375,7 @@ export function ConversationList({
                         const r = e.currentTarget.getBoundingClientRect();
                         openMenu(c.number, r.right, r.bottom);
                       }}
-                      className="flex h-8 w-8 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-raised hover:text-ink-2 active:opacity-70 focus-visible:opacity-100 lg:h-6 lg:w-6 lg:opacity-0 lg:group-hover:opacity-100"
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-ink-3 press hover:bg-raised hover:text-ink-2 focus-visible:opacity-100 lg:h-6 lg:w-6 lg:opacity-0 lg:group-hover:opacity-100"
                       aria-label={`More options for ${name ?? prettyPhone(c.number)}`}
                       aria-haspopup="menu"
                     >
@@ -394,15 +396,15 @@ export function ConversationList({
       {menu &&
         menuTarget &&
         createPortal(
-          <div className={`fixed inset-0 z-50 ${isDesktop ? "" : "bg-black/30 animate-[fade-in_0.15s_ease-out]"}`} onClick={() => setMenu(null)} onContextMenu={(e) => { e.preventDefault(); setMenu(null); }}>
+          <Layer className={`fixed inset-0 z-50 ${isDesktop ? "" : "bg-black/30 anim-fade"}`} onClick={() => setMenu(null)} onContextMenu={(e) => { e.preventDefault(); setMenu(null); }}>
             <div
               role="menu"
               aria-label={`Options for ${menuName}`}
               onClick={(e) => e.stopPropagation()}
               className={
                 isDesktop
-                  ? "absolute max-h-[80vh] w-60 overflow-y-auto rounded-2xl border border-line bg-surface p-1.5 shadow-pop animate-[pop-in_0.15s_ease-out]"
-                  : "absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-3xl bg-surface p-3 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-sheet animate-[slide-fade-in_0.2s_ease-out]"
+                  ? "absolute max-h-[80vh] w-60 overflow-y-auto rounded-2xl border border-line bg-surface p-1.5 shadow-pop anim-pop"
+                  : "absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-3xl bg-surface p-3 pb-[max(1rem,var(--inset-bottom))] shadow-sheet anim-sheet"
               }
               style={isDesktop ? { left: Math.min(menu.x, window.innerWidth - 250), top: Math.max(8, Math.min(menu.y, window.innerHeight - 470)) } : undefined}
             >
@@ -498,7 +500,7 @@ export function ConversationList({
                 </>
               )}
             </div>
-          </div>,
+          </Layer>,
           document.body,
         )}
     </>

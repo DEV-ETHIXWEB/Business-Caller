@@ -1,5 +1,6 @@
 "use client";
 
+import { Layer } from "../Layer";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
@@ -78,7 +79,7 @@ export function PinPad({
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const key = "flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-full bg-raised text-2xl font-medium text-ink transition-colors hover:bg-line active:bg-line disabled:opacity-40";
+  const key = "flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-full bg-raised text-2xl font-medium text-ink press hover:bg-line active:bg-line disabled:opacity-40";
 
   return (
     <div className="flex flex-col items-center px-6" data-testid="pin-pad">
@@ -116,7 +117,7 @@ export function PinPad({
 // Covers the whole app until the PIN is entered.
 export function LockScreen({ length, onSubmit, initialWait, onForgot }: { length: number; onSubmit: (pin: string) => Promise<PinAttempt>; initialWait: number; onForgot: () => void }) {
   return (
-    <div
+    <Layer
       role="dialog"
       aria-modal="true"
       aria-label="App locked"
@@ -135,20 +136,21 @@ export function LockScreen({ length, onSubmit, initialWait, onForgot }: { length
           </button>
         }
       />
-    </div>
+    </Layer>
   );
 }
 
 // Asks for the PIN before doing something sensitive.
 export function PinPromptSheet({ length, title, onSubmit, onClose, initialWait }: { length: number; title: string; onSubmit: (pin: string) => Promise<PinAttempt>; onClose: () => void; initialWait: number }) {
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 animate-[fade-in_0.15s_ease-out] lg:items-center" onClick={onClose}>
+    <Layer className="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 anim-fade lg:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="w-full rounded-t-3xl bg-surface px-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 shadow-sheet animate-[slide-fade-in_0.2s_ease-out] lg:max-w-sm lg:rounded-3xl"
+        data-panel
+        className="w-full rounded-t-3xl bg-surface px-2 pb-[max(1.5rem,var(--inset-bottom))] pt-6 shadow-sheet anim-sheet lg:anim-dialog lg:max-w-sm lg:rounded-3xl"
       >
         <PinPad
           length={length}
@@ -165,7 +167,7 @@ export function PinPromptSheet({ length, title, onSubmit, onClose, initialWait }
           }
         />
       </div>
-    </div>,
+    </Layer>,
     document.body,
   );
 }

@@ -26,7 +26,9 @@ export const metadata: Metadata = {
     capable: true,
     title: "Business Caller",
     // Not "black-translucent": that draws the clock and battery in white
-    // whatever is behind them, which on a light screen hides them.
+    // whatever is behind them, which on a light screen hides them, and it
+    // sets off the short-page bug described at --app-height in globals.css.
+    // iPhones keep whatever this said when the icon was added.
     statusBarStyle: "default",
   },
 };
@@ -58,6 +60,12 @@ export const viewport: Viewport = {
 // Mirrors applySettings() in lib/settings.ts.
 const SETTINGS_BOOT_SCRIPT = `(function(){try{var s={};try{s=JSON.parse(localStorage.getItem("dialer_settings")||"{}")||{};}catch(x){}var r=document.documentElement;var d=s.theme==="dark"||((s.theme===undefined||s.theme==="system")&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)r.classList.add("dark");r.dataset.textSize=s.textSize||"medium";r.dataset.wallpaper=s.wallpaper||"dots";r.dataset.bubble=s.bubbleTheme||"crimson";}catch(e){}})();`;
 
+// See --app-height in globals.css. If the page is told to be taller than the
+// phone will show, the bottom of the tab bar would be cut off - so check, and
+// fall back to the height the phone reports. A phone takes the new height
+// within about a tenth of a second; asking sooner always says "short".
+const VIEWPORT_CHECK_SCRIPT = `addEventListener("load",function(){setTimeout(function(){var r=document.documentElement;if(innerHeight+1<r.getBoundingClientRect().height)r.dataset.viewport="short"},800)});`;
+
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   // Set per request by proxy.ts. The settings script below runs before
   // first paint and is inline by necessity, so it carries the nonce the
@@ -68,11 +76,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${archivo.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${archivo.variable} ${geistMono.variable} antialiased`}
       suppressHydrationWarning
     >
       <head>
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: SETTINGS_BOOT_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: `${SETTINGS_BOOT_SCRIPT}${VIEWPORT_CHECK_SCRIPT}` }} />
       </head>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

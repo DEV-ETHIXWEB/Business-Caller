@@ -1,5 +1,6 @@
 "use client";
 
+import { Layer } from "../Layer";
 import { useState } from "react";
 import { Avatar } from "../Avatar";
 import { ArrowLeftIcon, MessageIcon, PencilIcon, PhoneIcon, PlusIcon, TrashIcon } from "../icons";
@@ -37,7 +38,7 @@ const FIELD_CLASS =
   "w-full rounded-xl border border-transparent bg-field px-3.5 py-2.5 text-[0.9375rem] text-ink outline-none transition-colors placeholder:text-ink-3 focus:border-ink focus:bg-surface";
 
 const ACTION_CLASS =
-  "flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-raised text-[0.9375rem] font-semibold text-ink transition-colors hover:bg-line active:bg-line";
+  "flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-raised text-[0.9375rem] font-semibold text-ink press-wide hover:bg-line active:bg-line";
 
 export function ContactDetail({
   contact,
@@ -114,12 +115,12 @@ export function ContactDetail({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface animate-[chat-in_0.22s_ease-out]">
-      <header className="flex shrink-0 items-center gap-1 border-b border-line px-2 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+    <Layer className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface anim-page">
+      <header className="flex shrink-0 items-center gap-1 border-b border-line px-2 pb-3 pt-[calc(0.75rem+var(--inset-top))]">
         <button
           type="button"
           onClick={onClose}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 press active:bg-raised"
           aria-label="Back"
         >
           <ArrowLeftIcon className="h-5 w-5" />
@@ -132,7 +133,7 @@ export function ContactDetail({
             <button
               type="button"
               onClick={startEditing}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 press active:bg-raised"
               aria-label="Edit contact"
             >
               <PencilIcon className="h-4.5 w-4.5" />
@@ -140,7 +141,7 @@ export function ContactDetail({
             <button
               type="button"
               onClick={() => onDelete(contact)}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-brand-text transition-colors active:opacity-70 active:bg-raised"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-brand-text press active:bg-raised"
               aria-label="Delete contact"
             >
               <TrashIcon className="h-4.5 w-4.5" />
@@ -149,7 +150,7 @@ export function ContactDetail({
         )}
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1.5rem,var(--inset-bottom))] pt-5">
         <div className="flex flex-col items-center text-center">
           <Avatar label={name || contact.name} size="xl" />
           {editing ? (
@@ -207,7 +208,7 @@ export function ContactDetail({
                 <button
                   type="button"
                   onClick={() => setExtras(extras.filter((_, j) => j !== i))}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-ink-3 transition-colors active:opacity-70"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-ink-3 press"
                   aria-label="Remove this number"
                 >
                   <TrashIcon className="h-4 w-4" />
@@ -218,7 +219,7 @@ export function ContactDetail({
             <button
               type="button"
               onClick={() => setExtras([...extras, { label: "Work", number: "" }])}
-              className="flex items-center gap-1.5 rounded-lg border border-line bg-raised px-3 py-1.5 text-xs font-semibold text-ink-2 transition-colors active:opacity-70"
+              className="flex items-center gap-1.5 rounded-lg border border-line bg-raised px-3 py-1.5 text-xs font-semibold text-ink-2 press"
             >
               <PlusIcon className="h-3.5 w-3.5" />
               Add another number
@@ -249,14 +250,14 @@ export function ContactDetail({
                   setEditing(false);
                   setError(null);
                 }}
-                className="flex-1 rounded-xl bg-raised py-3 text-sm font-semibold text-ink transition-colors hover:bg-line active:bg-line"
+                className="flex-1 rounded-xl bg-raised py-3 text-sm font-semibold text-ink press-wide hover:bg-line active:bg-line"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={save}
-                className="flex-1 rounded-xl bg-brand py-3 text-sm font-semibold text-white transition-colors active:opacity-70"
+                className="flex-1 rounded-xl bg-brand py-3 text-sm font-semibold text-white press-wide"
               >
                 Save
               </button>
@@ -277,7 +278,7 @@ export function ContactDetail({
                   <button
                     type="button"
                     onClick={() => onCall(entry.number)}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-raised active:bg-raised"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-2 press hover:bg-raised active:bg-raised"
                     aria-label={`Call ${prettyPhone(entry.number)}`}
                   >
                     <PhoneIcon className="h-4 w-4" />
@@ -285,7 +286,7 @@ export function ContactDetail({
                   <button
                     type="button"
                     onClick={() => onMessage(entry.number)}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-raised active:bg-raised"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-2 press hover:bg-raised active:bg-raised"
                     aria-label={`Text ${prettyPhone(entry.number)}`}
                   >
                     <MessageIcon className="h-4 w-4" />
@@ -328,6 +329,6 @@ export function ContactDetail({
           </>
         )}
       </div>
-    </div>
+    </Layer>
   );
 }

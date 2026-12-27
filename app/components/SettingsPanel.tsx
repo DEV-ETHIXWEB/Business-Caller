@@ -1,5 +1,6 @@
 "use client";
 
+import { Layer } from "./Layer";
 import { Avatar } from "./Avatar";
 import { ChevronRightIcon, CloseIcon } from "./icons";
 import type { Settings, ThemeSetting, TextSizeSetting, WallpaperSetting, BubbleTheme, MessageSound } from "@/lib/settings";
@@ -41,7 +42,7 @@ export function Segmented<T extends string>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(o.value)}
-            className={`min-w-0 flex-1 rounded-lg px-1 py-2 text-[0.8125rem] font-semibold transition-colors active:opacity-70 ${
+            className={`min-w-0 flex-1 rounded-lg px-1 py-2 text-[0.8125rem] font-semibold press-wide ${
               active
                 ? "bg-ink text-surface"
                 : "text-ink-2 hover:bg-line"
@@ -192,8 +193,8 @@ export function SettingsPanel({
   ];
 
   return (
-    <div
-      className="fixed inset-0 z-40 flex items-stretch justify-center bg-black/40 animate-[fade-in_0.2s_ease-out] lg:items-center lg:p-6"
+    <Layer
+      className="fixed inset-0 z-40 flex items-stretch justify-center bg-black/40 anim-fade lg:items-center lg:p-6"
       onClick={onClose}
     >
       <div
@@ -201,25 +202,26 @@ export function SettingsPanel({
         aria-modal="true"
         aria-label="Settings"
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full flex-col overflow-hidden bg-ground animate-[chat-in_0.22s_ease-out] lg:h-auto lg:max-h-[calc(100dvh-3rem)] lg:max-w-md lg:rounded-3xl lg:border lg:border-line lg:animate-[pop-in_0.25s_cubic-bezier(0.16,1,0.3,1)]"
+        data-panel
+        className="flex h-full w-full flex-col overflow-hidden bg-ground anim-page lg:h-auto lg:max-h-[calc(100dvh-3rem)] lg:max-w-md lg:rounded-3xl lg:border lg:border-line lg:anim-dialog"
       >
-        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:pt-4">
+        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 pb-3 pt-[calc(0.75rem+var(--inset-top))] lg:pt-4">
           <h2 className="title-wide text-[1.625rem] leading-tight text-ink">Settings</h2>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-ink-2 transition-colors active:opacity-70 active:bg-raised"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-ink-2 press active:bg-raised"
             aria-label="Close settings"
           >
             <CloseIcon className="h-5 w-5" />
           </button>
         </header>
 
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4 pb-[max(1.5rem,var(--inset-bottom))]">
           <button
             type="button"
             onClick={onEditProfile}
-            className={`${SECTION_CLASS} flex w-full items-center gap-3 text-left transition-colors active:opacity-70`}
+            className={`${SECTION_CLASS} flex w-full items-center gap-3 text-left press-wide`}
           >
             <Avatar label={name} photoUrl={avatarUrl} size="xl" />
             <span className="min-w-0 flex-1">
@@ -257,7 +259,7 @@ export function SettingsPanel({
                     aria-checked={active}
                     aria-label={`${w.label} wallpaper`}
                     onClick={() => onChange({ wallpaper: w.value })}
-                    className={`flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors active:opacity-70 ${
+                    className={`flex flex-col items-center gap-1.5 rounded-2xl p-1.5 press ${
                       active ? "ring-2 ring-ink" : ""
                     }`}
                   >
@@ -288,7 +290,7 @@ export function SettingsPanel({
                     aria-checked={active}
                     aria-label={`${label} bubbles`}
                     onClick={() => onChange({ bubbleTheme: value })}
-                    className={`flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors active:opacity-70 ${active ? "ring-2 ring-ink" : ""}`}
+                    className={`flex flex-col items-center gap-1.5 rounded-2xl p-1.5 press ${active ? "ring-2 ring-ink" : ""}`}
                   >
                     <span className={`block h-9 w-full rounded-xl ${colour}`} />
                     <span className="text-xs font-medium text-ink-2">{label}</span>
@@ -471,10 +473,10 @@ export function SettingsPanel({
               <>
                 <p className="mt-1 text-xs text-ink-3">A PIN protects Business Caller on this device. It is checked here, not sent anywhere.</p>
                 <div className="mt-2 flex gap-2">
-                  <button type="button" onClick={onChangePin} className="flex-1 rounded-xl bg-raised py-2 text-xs font-semibold text-ink active:opacity-70">
+                  <button type="button" onClick={onChangePin} className="press-wide flex-1 rounded-xl bg-raised py-2 text-xs font-semibold text-ink">
                     Change PIN
                   </button>
-                  <button type="button" onClick={onDisableLock} className="flex-1 rounded-xl bg-raised py-2 text-xs font-semibold text-brand-text active:opacity-70">
+                  <button type="button" onClick={onDisableLock} className="press-wide flex-1 rounded-xl bg-raised py-2 text-xs font-semibold text-brand-text">
                     Turn off
                   </button>
                 </div>
@@ -503,7 +505,7 @@ export function SettingsPanel({
                 </div>
               </>
             ) : (
-              <button type="button" onClick={onSetupLock} className="mt-2 w-full rounded-xl bg-raised py-2.5 text-sm font-semibold text-ink active:opacity-70">
+              <button type="button" onClick={onSetupLock} className="press-wide mt-2 w-full rounded-xl bg-raised py-2.5 text-sm font-semibold text-ink">
                 Set up a PIN
               </button>
             )}
@@ -515,10 +517,10 @@ export function SettingsPanel({
               Your texts already live in Twilio. This saves the rest (pins, stars, favourites, labels, drafts and so on) so you can move them to another phone or computer.
             </p>
             <div className="mt-3 flex gap-2">
-              <button type="button" onClick={onBackup} className="flex-1 rounded-xl bg-raised py-2.5 text-sm font-semibold text-ink active:opacity-70">
+              <button type="button" onClick={onBackup} className="press-wide flex-1 rounded-xl bg-raised py-2.5 text-sm font-semibold text-ink">
                 Back up
               </button>
-              <label className="flex flex-1 cursor-pointer items-center justify-center rounded-xl bg-raised py-2.5 text-sm font-semibold text-ink active:opacity-70">
+              <label className="press-wide flex flex-1 cursor-pointer items-center justify-center rounded-xl bg-raised py-2.5 text-sm font-semibold text-ink">
                 Restore
                 <input
                   type="file"
@@ -539,7 +541,7 @@ export function SettingsPanel({
             type="button"
             onClick={onSignOut}
             disabled={signOutDisabled}
-            className={`${SECTION_CLASS} w-full py-3 text-center text-sm font-semibold text-brand-text transition-colors active:opacity-70 disabled:cursor-not-allowed disabled:opacity-40`}
+            className={`${SECTION_CLASS} w-full py-3 text-center text-sm font-semibold text-brand-text press-wide disabled:cursor-not-allowed disabled:opacity-40`}
           >
             Sign out
           </button>
@@ -547,6 +549,6 @@ export function SettingsPanel({
           <p className="pb-2 text-center text-xs text-ink-3">Business Caller by Ethixweb</p>
         </div>
       </div>
-    </div>
+    </Layer>
   );
 }

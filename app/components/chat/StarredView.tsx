@@ -1,5 +1,6 @@
 "use client";
 
+import { Layer } from "../Layer";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { StarredRecord } from "@/lib/chatPrefs";
@@ -32,16 +33,17 @@ export function StarredView({
   const items = Object.entries(starred).sort((a, b) => b[1].at - a[1].at);
 
   return createPortal(
-    <div className="fixed inset-0 z-[55] flex items-stretch justify-center bg-black/40 animate-[fade-in_0.2s_ease-out] lg:items-center lg:p-6" onClick={onClose}>
+    <Layer className="fixed inset-0 z-[55] flex items-stretch justify-center bg-black/40 anim-fade lg:items-center lg:p-6" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Starred messages"
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full flex-col overflow-hidden bg-ground animate-[chat-in_0.22s_ease-out] lg:h-[min(40rem,calc(100dvh-3rem))] lg:max-w-md lg:rounded-3xl lg:border lg:border-line"
+        data-panel
+        className="flex h-full w-full flex-col overflow-hidden bg-ground anim-page lg:anim-dialog lg:h-[min(40rem,calc(100dvh-3rem))] lg:max-w-md lg:rounded-3xl lg:border lg:border-line"
       >
-        <header className="flex shrink-0 items-center gap-1 border-b border-line px-2 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:pt-4">
-          <button type="button" onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-full text-ink-2 active:opacity-70" aria-label="Close starred messages">
+        <header className="flex shrink-0 items-center gap-1 border-b border-line px-2 pb-3 pt-[calc(0.75rem+var(--inset-top))] lg:pt-4">
+          <button type="button" onClick={onClose} className="press flex h-10 w-10 items-center justify-center rounded-full text-ink-2" aria-label="Close starred messages">
             <ArrowLeftIcon className="h-5 w-5" />
           </button>
           <h2 className="text-xl font-semibold text-ink">Starred messages</h2>
@@ -67,7 +69,7 @@ export function StarredView({
                     <span className="mt-0.5 line-clamp-2 text-[0.8125rem] text-ink-2 [overflow-wrap:anywhere]">{r.body}</span>
                   </span>
                 </button>
-                <button type="button" onClick={() => onUnstar(sid)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-amber-500 active:opacity-70" aria-label="Remove from starred">
+                <button type="button" onClick={() => onUnstar(sid)} className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-amber-500" aria-label="Remove from starred">
                   <StarIcon filled className="h-5 w-5" />
                 </button>
               </div>
@@ -75,7 +77,7 @@ export function StarredView({
           })}
         </div>
       </div>
-    </div>,
+    </Layer>,
     document.body,
   );
 }

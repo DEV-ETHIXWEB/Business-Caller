@@ -38,10 +38,10 @@ const MAX_SMS_LENGTH = 1600;
 
 
 const ROUND_BUTTON =
-  "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white transition-colors active:opacity-70 disabled:opacity-40 disabled:shadow-none";
+  "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white press disabled:opacity-40 disabled:shadow-none";
 
 const PILL_ICON =
-  "flex h-11 w-10 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors active:opacity-70 hover:text-ink-2";
+  "flex h-11 w-10 shrink-0 items-center justify-center rounded-full text-ink-3 press hover:text-ink-2";
 
 export function Composer({
   value,
@@ -371,7 +371,7 @@ export function Composer({
 
       {banner && (
         <div
-          className="mb-2 flex items-center gap-2 rounded-2xl border border-line bg-surface py-1.5 pl-3 pr-1.5 animate-[slide-fade-in_0.18s_ease-out]"
+          className="mb-2 flex items-center gap-2 rounded-2xl border border-line bg-surface py-1.5 pl-3 pr-1.5 anim-rise"
           role="group"
           aria-label={banner.kind === "reply" ? "Replying" : "Editing"}
         >
@@ -387,7 +387,7 @@ export function Composer({
       )}
 
       {(attachments.length > 0 || preparing) && (
-        <div className="mb-2 rounded-2xl border border-line bg-surface p-2 animate-[slide-fade-in_0.2s_ease-out]" role="group" aria-label="Attachments">
+        <div className="mb-2 rounded-2xl border border-line bg-surface p-2 anim-rise" role="group" aria-label="Attachments">
           <div className="flex gap-2 overflow-x-auto px-1 pb-1 pt-2">
             {attachments.map((a) => (
               <div key={a.id} className="relative shrink-0">
@@ -403,7 +403,7 @@ export function Composer({
                 <button
                   type="button"
                   onClick={() => setAttachments((cur) => cur.filter((x) => x.id !== a.id))}
-                  className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/75 text-white active:opacity-70"
+                  className="press absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/75 text-white"
                   aria-label={`Remove ${mediaKindLabel(a)}`}
                 >
                   <CloseIcon className="h-3 w-3" />
@@ -419,14 +419,14 @@ export function Composer({
       )}
 
       {emojiOpen && isDesktop && (
-        <div className="absolute bottom-full left-0 z-20 mb-2 w-[22rem] max-w-full animate-[pop-in_0.18s_ease-out]">
+        <div className="absolute bottom-full left-0 z-20 mb-2 w-[22rem] max-w-full anim-pop">
           <EmojiPicker key={emojiMode} onPick={insertEmoji} onSticker={(st) => void sendSticker(st)} username={username} initialMode={emojiMode} height="21rem" />
         </div>
       )}
 
       {attachOpen && (
         <div
-          className="absolute bottom-full right-0 z-20 mb-2 w-[min(19rem,100%)] overflow-hidden rounded-3xl border border-line bg-surface p-2.5 shadow-pop animate-[pop-in_0.18s_ease-out]"
+          className="absolute bottom-full right-0 z-20 mb-2 w-[min(19rem,100%)] overflow-hidden rounded-3xl border border-line bg-surface p-2.5 shadow-pop anim-pop"
           role="menu"
           aria-label="Attach"
         >
@@ -462,7 +462,7 @@ export function Composer({
                   setAttachOpen(false);
                   it.run();
                 }}
-                className="flex flex-col items-center gap-1.5 rounded-2xl px-1 py-2.5 text-xs font-medium text-ink-2 transition-colors hover:bg-raised active:opacity-70"
+                className="flex flex-col items-center gap-1.5 rounded-2xl px-1 py-2.5 text-xs font-medium text-ink-2 press hover:bg-raised"
               >
                 <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-raised text-ink">{it.icon}</span>
                 {it.label}
@@ -477,7 +477,7 @@ export function Composer({
           role="menu"
           aria-label="Formatting"
           onMouseDown={(e) => e.preventDefault()}
-          className="absolute bottom-full right-12 z-20 mb-2 flex flex-wrap gap-1 rounded-2xl border border-line bg-surface p-1.5 shadow-pop animate-[pop-in_0.15s_ease-out]"
+          className="absolute bottom-full right-12 z-20 mb-2 flex flex-wrap gap-1 rounded-2xl border border-line bg-surface p-1.5 shadow-pop anim-pop"
         >
           {(
             [
@@ -491,7 +491,7 @@ export function Composer({
               ["code", "Code block", <span key="c">{"{ }"}</span>],
             ] as [FormatKind, string, React.ReactNode][]
           ).map(([kind, label, glyph]) => (
-            <button key={kind} type="button" role="menuitem" onClick={() => format(kind)} aria-label={label} title={label} className="flex h-9 w-9 items-center justify-center rounded-xl text-sm text-ink-2 hover:bg-raised active:opacity-70">
+            <button key={kind} type="button" role="menuitem" onClick={() => format(kind)} aria-label={label} title={label} className="press flex h-9 w-9 items-center justify-center rounded-xl text-sm text-ink-2 hover:bg-raised">
               {glyph}
             </button>
           ))}
@@ -621,7 +621,7 @@ export function Composer({
       </form>
 
       {emojiOpen && !isDesktop && (
-        <div className="mt-2 animate-[slide-fade-in_0.18s_ease-out]">
+        <div className="mt-2 anim-rise">
           <EmojiPicker key={emojiMode} onPick={insertEmoji} onSticker={(st) => void sendSticker(st)} username={username} initialMode={emojiMode} height="16rem" />
         </div>
       )}

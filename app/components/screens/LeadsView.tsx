@@ -1,6 +1,7 @@
 "use client";
 
 import { LoadFailed } from "../LoadFailed";
+import { ListPlaceholder } from "../ListPlaceholder";
 import { ProgressiveRows } from "../ProgressiveRows";
 import { MapPinIcon, MessageIcon, PhoneIcon, SearchIcon } from "../icons";
 import { numberMatches } from "@/lib/contacts";
@@ -40,7 +41,7 @@ function PriorityMark({ priority }: { priority: LeadPriority }) {
 }
 
 const ICON_ACTION_CLASS =
-  "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-raised text-ink transition-colors hover:bg-line active:bg-line";
+  "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-raised text-ink press hover:bg-line active:bg-line";
 
 export interface LeadsViewProps {
   leads: Lead[];
@@ -94,26 +95,24 @@ export function LeadsView({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex min-h-10 items-center justify-between gap-3">
-        <h1 className="title-wide text-[1.625rem] leading-tight text-ink">Leads</h1>
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+          <h1 className="title-wide text-[1.625rem] leading-tight text-ink">Leads</h1>
+          <p className="text-[0.8125rem] text-ink-3" role="status">
+            {urgentCount > 0 && <span className="font-semibold text-brand-text">{urgentCount} new urgent</span>}
+          </p>
+        </div>
         {hasUnread && (
           <button
             type="button"
             onClick={onMarkAllRead}
             title="Clear the new-lead count. Your leads stay in the list."
             aria-label="Mark all leads as read"
-            className="-mr-2 shrink-0 rounded-lg px-2 py-2.5 text-[0.8125rem] font-semibold text-ink-2 transition-colors hover:bg-raised hover:text-ink active:bg-raised"
+            className="-mr-2 shrink-0 rounded-lg px-2 py-2.5 text-[0.8125rem] font-semibold text-ink-2 press hover:bg-raised hover:text-ink active:bg-raised"
           >
             Mark all read
           </button>
         )}
       </div>
-      {(urgentCount > 0 || loading) && (
-        <p className="text-[0.8125rem] text-ink-3" role="status">
-          {urgentCount > 0 && <span className="font-semibold text-brand-text">{urgentCount} new urgent</span>}
-          {urgentCount > 0 && loading && " · "}
-          {loading && "Updating"}
-        </p>
-      )}
 
       <div className="relative mt-3">
         <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" />
@@ -136,7 +135,8 @@ export function LeadsView({
           </p>
         )}
 
-        <ProgressiveRows key={q} items={visible} rowKey={(lead) => lead.sid}>
+        {loading && leads.length === 0 && <ListPlaceholder avatar={false} />}
+        <ProgressiveRows query={q} items={visible} rowKey={(lead) => lead.sid}>
           {(lead) => {
             const claimed = claimedSids.includes(lead.sid);
             const unread = isUnreadLead(lead, readUpTo, claimedSids);
@@ -175,7 +175,7 @@ export function LeadsView({
                         type="button"
                         onClick={() => onCall(lead.customerNumber!)}
                         aria-label={`Call ${lead.customerName} on ${prettyPhone(lead.customerNumber)}`}
-                        className="flex h-11 min-w-0 grow-[999] basis-36 items-center justify-center gap-2 rounded-xl bg-raised px-2.5 text-sm font-semibold tabular-nums text-ink transition-colors hover:bg-line active:bg-line lg:max-w-60"
+                        className="flex h-11 min-w-0 grow-[999] basis-36 items-center justify-center gap-2 rounded-xl bg-raised px-2.5 text-sm font-semibold tabular-nums text-ink press-wide hover:bg-line active:bg-line lg:max-w-60"
                       >
                         <PhoneIcon className="h-4 w-4 shrink-0" />
                         <span className="truncate">{prettyPhone(lead.customerNumber)}</span>
@@ -207,7 +207,7 @@ export function LeadsView({
                     <button
                       type="button"
                       onClick={() => onClaim(lead)}
-                      className="h-11 shrink-0 grow rounded-xl bg-ink px-4 text-sm font-semibold text-surface transition-opacity hover:opacity-90 active:opacity-80 lg:ml-auto lg:grow-0"
+                      className="h-11 shrink-0 grow rounded-xl bg-ink px-4 text-sm font-semibold text-surface press-wide hover:opacity-90 lg:ml-auto lg:grow-0"
                     >
                       {sentenceCase(lead.claimWord)}
                     </button>

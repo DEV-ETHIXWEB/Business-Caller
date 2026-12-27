@@ -1,5 +1,6 @@
 "use client";
 
+import { Layer } from "../Layer";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ThreadMedia } from "@/lib/messageThread";
@@ -21,19 +22,19 @@ function Lightbox({ src, onClose }: { src: string; onClose: () => void }) {
   // Portalled to the page root so the blurred chat panel around the message
   // cannot trap this full-screen view inside itself.
   return createPortal(
-    <div
+    <Layer
       role="dialog"
       aria-modal="true"
       aria-label="Picture"
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 p-4 animate-[fade-in_0.15s_ease-out]"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 p-4 anim-fade"
       onClick={onClose}
     >
-      <div className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] flex gap-2">
+      <div className="absolute right-3 top-[calc(0.75rem+var(--inset-top))] flex gap-2">
         <a
           href={src}
           download
           onClick={(e) => e.stopPropagation()}
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white transition-colors active:opacity-70"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white press"
           aria-label="Download picture"
         >
           <DownloadIcon className="h-5 w-5" />
@@ -41,7 +42,7 @@ function Lightbox({ src, onClose }: { src: string; onClose: () => void }) {
         <button
           type="button"
           onClick={onClose}
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white transition-colors active:opacity-70"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white press"
           aria-label="Close picture"
         >
           <CloseIcon className="h-5 w-5" />
@@ -49,7 +50,7 @@ function Lightbox({ src, onClose }: { src: string; onClose: () => void }) {
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt="Picture in the chat, full size" className="max-h-full max-w-full rounded-lg object-contain" onClick={(e) => e.stopPropagation()} />
-    </div>,
+    </Layer>,
     document.body,
   );
 }

@@ -70,7 +70,7 @@ export function EmojiPicker({
   }
 
   const cell =
-    "flex h-10 w-10 items-center justify-center rounded-xl text-[1.65rem] leading-none transition-transform hover:bg-raised active:opacity-70";
+    "flex h-10 w-10 items-center justify-center rounded-xl text-[1.65rem] leading-none press hover:bg-raised";
 
   return (
     <div
@@ -129,7 +129,7 @@ export function EmojiPicker({
             </label>
             {mine.map((src, i) => (
               <div key={i} className="group relative aspect-square">
-                <button type="button" onClick={() => onSticker({ dataUrl: src })} className="h-full w-full rounded-2xl bg-raised p-1 active:opacity-70" aria-label={`Send my sticker ${i + 1}`}>
+                <button type="button" onClick={() => onSticker({ dataUrl: src })} className="press-wide h-full w-full rounded-2xl bg-raised p-1" aria-label={`Send my sticker ${i + 1}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={src} alt="" className="h-full w-full object-contain" />
                 </button>
@@ -150,7 +150,7 @@ export function EmojiPicker({
               <p className="pb-1 pt-3 text-xs font-semibold text-ink-3">{pack.label}</p>
               <div className="grid grid-cols-5 gap-1.5">
                 {pack.items.map((emoji) => (
-                  <button key={emoji} type="button" onClick={() => onSticker({ emoji })} className="flex aspect-square items-center justify-center rounded-2xl bg-raised text-[2.25rem] leading-none transition-transform hover:bg-line active:opacity-70" aria-label={`Send ${emoji} sticker`}>
+                  <button key={emoji} type="button" onClick={() => onSticker({ emoji })} className="flex aspect-square items-center justify-center rounded-2xl bg-raised text-[2.25rem] leading-none press hover:bg-line" aria-label={`Send ${emoji} sticker`}>
                     {emoji}
                   </button>
                 ))}
@@ -181,7 +181,7 @@ export function EmojiPicker({
               aria-selected={active === c.id}
               aria-label={c.label}
               onClick={() => jumpTo(c.id)}
-              className={`flex h-8 min-w-0 flex-1 items-center justify-center rounded-full text-lg transition-colors active:opacity-70 ${
+              className={`flex h-8 min-w-0 flex-1 items-center justify-center rounded-full text-lg press-wide ${
                 active === c.id ? "bg-raised" : "opacity-70 hover:opacity-100"
               }`}
             >

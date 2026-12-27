@@ -88,7 +88,7 @@ export function VoicePlayer({ media, out }: { media: ThreadMedia; out: boolean }
           void toggle();
         }}
         aria-label={playing ? "Pause voice message" : "Play voice message"}
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform active:opacity-70 ${
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full press ${
           out ? "bg-white/25 text-white" : "bg-brand text-white"
         }`}
       >

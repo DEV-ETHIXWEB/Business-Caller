@@ -26,7 +26,7 @@ export class TabBoundary extends Component<{ children: ReactNode }, { failed: bo
         <button
           type="button"
           onClick={() => this.setState({ failed: false })}
-          className="rounded-lg bg-raised px-4 py-2.5 text-[0.8125rem] font-semibold text-ink transition-colors hover:bg-line active:bg-line"
+          className="rounded-lg bg-raised px-4 py-2.5 text-[0.8125rem] font-semibold text-ink press hover:bg-line active:bg-line"
         >
           Try again
         </button>

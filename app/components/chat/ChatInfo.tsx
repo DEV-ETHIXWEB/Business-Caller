@@ -1,5 +1,6 @@
 "use client";
 
+import { Layer } from "../Layer";
 import { prettyPhone } from "@/lib/phone";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -106,31 +107,32 @@ export function ChatInfo({
   );
 
   return createPortal(
-    <div className="fixed inset-0 z-[58] flex justify-end bg-black/30 animate-[fade-in_0.15s_ease-out]" onClick={onClose}>
+    <Layer className="fixed inset-0 z-[58] flex justify-end bg-black/30 anim-fade" onClick={onClose}>
       <aside
         role="dialog"
         aria-modal="true"
         aria-label="Contact info"
         onClick={(e) => e.stopPropagation()}
-        className={`flex h-full w-full flex-col overflow-hidden bg-ground ${isDesktop ? "max-w-[26rem] border-l border-line animate-[chat-in_0.22s_ease-out]" : "animate-[chat-in_0.22s_ease-out]"}`}
+        data-panel
+        className={`flex h-full w-full flex-col overflow-hidden bg-ground ${isDesktop ? "max-w-[26rem] border-l border-line anim-page" : "anim-page"}`}
       >
-        <header className="flex shrink-0 items-center gap-1 border-b border-line px-2 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-          <button type="button" onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-full text-ink-2 active:opacity-70" aria-label="Close contact info">
+        <header className="flex shrink-0 items-center gap-1 border-b border-line px-2 pb-3 pt-[calc(0.75rem+var(--inset-top))]">
+          <button type="button" onClick={onClose} className="press flex h-10 w-10 items-center justify-center rounded-full text-ink-2" aria-label="Close contact info">
             <ArrowLeftIcon className="h-5 w-5" />
           </button>
           <h2 className="title-wide text-xl text-ink">Contact info</h2>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1.5rem,var(--inset-bottom))] pt-4">
           <div className="flex flex-col items-center text-center">
             <Avatar label={name ?? number} size="xl" />
             <p className="title-wide mt-3 text-2xl text-ink">{name ?? prettyPhone(number)}</p>
             {name && <p className="text-sm text-ink-3 tabular-nums">{prettyPhone(number)}</p>}
             <div className="mt-4 flex gap-2">
-              <button type="button" onClick={onCall} className="flex h-11 min-w-28 items-center justify-center gap-2 rounded-xl bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:bg-line active:bg-line">
+              <button type="button" onClick={onCall} className="flex h-11 min-w-28 items-center justify-center gap-2 rounded-xl bg-surface px-4 text-sm font-semibold text-ink press hover:bg-line active:bg-line">
                 <PhoneIcon className="h-4 w-4" /> Call
               </button>
-              <button type="button" onClick={onSearch} className="flex h-11 min-w-28 items-center justify-center gap-2 rounded-xl bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:bg-line active:bg-line">
+              <button type="button" onClick={onSearch} className="flex h-11 min-w-28 items-center justify-center gap-2 rounded-xl bg-surface px-4 text-sm font-semibold text-ink press hover:bg-line active:bg-line">
                 <SearchIcon className="h-4 w-4" /> Search
               </button>
             </div>
@@ -147,7 +149,7 @@ export function ChatInfo({
                 (media.length ? (
                   <div className="grid grid-cols-3 gap-1.5">
                     {media.map((m, i) => (
-                      <button key={m.sid + i} type="button" onClick={() => { onJump(m.sid); onClose(); }} className="relative aspect-square overflow-hidden rounded-xl bg-raised active:opacity-70" aria-label={`Open ${m.kind} from ${new Date(m.at).toLocaleDateString()}`}>
+                      <button key={m.sid + i} type="button" onClick={() => { onJump(m.sid); onClose(); }} className="press relative aspect-square overflow-hidden rounded-xl bg-raised" aria-label={`Open ${m.kind} from ${new Date(m.at).toLocaleDateString()}`}>
                         {m.kind === "image" ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={m.url} alt="" loading="lazy" className="h-full w-full object-cover" />
@@ -256,7 +258,7 @@ export function ChatInfo({
                   {prefs.prefs.labelDefs.map((l) => {
                     const on = (prefs.prefs.chatLabels[number] ?? []).includes(l.id);
                     return (
-                      <button key={l.id} type="button" aria-pressed={on} onClick={() => prefs.toggleChatLabel(number, l.id)} className={`flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold transition-colors active:opacity-70 ${on ? "border-transparent text-white" : "border-line text-ink-2"}`} style={on ? { background: l.color } : undefined}>
+                      <button key={l.id} type="button" aria-pressed={on} onClick={() => prefs.toggleChatLabel(number, l.id)} className={`flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold press ${on ? "border-transparent text-white" : "border-line text-ink-2"}`} style={on ? { background: l.color } : undefined}>
                         <span className="h-2 w-2 rounded-full" style={{ background: on ? "#fff" : l.color }} aria-hidden />
                         {l.name}
                       </button>
@@ -286,7 +288,7 @@ export function ChatInfo({
           </section>
         </div>
       </aside>
-    </div>,
+    </Layer>,
     document.body,
   );
 }
